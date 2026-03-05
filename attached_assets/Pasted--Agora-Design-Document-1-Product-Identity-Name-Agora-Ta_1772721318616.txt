@@ -1,0 +1,245 @@
+# Agora — Design Document
+
+## 1. Product Identity
+
+**Name:** Agora
+**Tagline:** The open repository for prompts, agents & personas.
+**Core Feeling:** Premium developer tool meets creative community. Like GitHub meets ProductHunt, but built specifically for the AI-native era.
+
+---
+
+## 2. Design Philosophy
+
+- **Premium but approachable** — feels like a tool serious builders trust, not a toy
+- **Content-first** — the prompts and personas are the hero; chrome/UI stays out of the way
+- **Functional aesthetics** — every visual decision earns its place by aiding usability
+- **Consistent density** — information-rich without feeling cluttered (Vercel/Linear school of design)
+
+---
+
+## 3. Design Inspiration & References
+
+| Reference | What we borrow |
+|-----------|---------------|
+| **Vercel Dashboard** | Card layouts, sidebar structure, dark-friendly neutral palette |
+| **Linear** | Typography scale, spacing rhythm, micro-interactions, overall premium feel |
+| **ProductHunt** | Ranked list layout, upvote mechanic, daily trending pattern |
+| **GitHub** | Code/text rendering, file-type iconography, star/bookmark patterns |
+| **Braintrust / PromptLayer** | Prompt runner UI, token/cost display patterns |
+
+---
+
+## 4. Component Library & Theming
+
+- **Component Library:** shadcn/ui (latest)
+- **Styling:** Tailwind CSS
+- **Default Theme:** shadcn default theme as starting point
+- **Theme config:** `tailwind.config.ts` + `globals.css` CSS variables — easy to swap palette without touching components
+- **Icons:** Lucide React (ships with shadcn)
+- **Fonts:**
+  - Headings: `Inter` (or `Geist` — Vercel's font, pairs well with this aesthetic)
+  - Body: `Inter`
+  - Code/Prompt content: `JetBrains Mono` or `Geist Mono`
+
+---
+
+## 5. Color Palette (Default — can be overridden via config)
+
+Using shadcn CSS variable convention:
+
+```css
+/* Light mode */
+--background: 0 0% 100%;
+--foreground: 240 10% 3.9%;
+--card: 0 0% 100%;
+--card-foreground: 240 10% 3.9%;
+--primary: 240 5.9% 10%;        /* Near-black primary */
+--primary-foreground: 0 0% 98%;
+--secondary: 240 4.8% 95.9%;
+--muted: 240 4.8% 95.9%;
+--muted-foreground: 240 3.8% 46.1%;
+--accent: 240 4.8% 95.9%;
+--border: 240 5.9% 90%;
+--ring: 240 5.9% 10%;
+
+/* Agora accent — a subtle indigo/violet for interactive elements */
+--agora-accent: 243 75% 59%;    /* #5B4FF5 — used for CTAs, links, highlights */
+--agora-accent-foreground: 0 0% 100%;
+```
+
+> Dark mode: shadcn dark defaults work well out of the box. Enable `darkMode: "class"` in Tailwind config.
+
+---
+
+## 6. Typography Scale
+
+| Role | Size | Weight | Notes |
+|------|------|--------|-------|
+| Page Title | 2xl–3xl | 700 | Hero headings |
+| Section Heading | xl | 600 | Card headers, section labels |
+| Body | sm–base | 400 | Default content |
+| Label / Meta | xs | 500 | Tags, timestamps, token counts |
+| Prompt/Code content | sm | 400 | Monospace font |
+| CTA Button | sm | 500 | Uppercase tracking optional |
+
+---
+
+## 7. Layout & Navigation
+
+### Global Shell
+```
+┌─────────────────────────────────────────────────────┐
+│  [Logo: Agora]    [Explore] [Trending] [Docs]   [Login / Avatar] │  ← Top Navbar
+├─────────────────────────────────────────────────────┤
+│                                                     │
+│                  Page Content                       │
+│                                                     │
+└─────────────────────────────────────────────────────┘
+```
+
+- **Top navbar** — fixed, minimal. Logo left, nav links center, auth/avatar right
+- **No persistent sidebar** on public/discovery pages — full-width content
+- **Dashboard sidebar** — appears only for authenticated user's personal workspace (My Prompts, My Personas, Runs, Earnings)
+
+### Homepage Layout (ProductHunt-style)
+```
+┌──────────────────────────────────────────────────────────────────┐
+│  Hero: Search bar + tagline + CTA                                │
+├─────────────────────────┬────────────────────────────────────────┤
+│  LEFT (70%)             │  RIGHT (30%)                           │
+│  Ranked prompt/persona  │  Trending Tags                         │
+│  cards list             │  Top Creators this week                │
+│  (daily ranked)         │  Featured Collection                   │
+└─────────────────────────┴────────────────────────────────────────┘
+```
+
+---
+
+## 8. Core UI Components & Patterns
+
+### Prompt / Persona Card
+```
+┌──────────────────────────────────────────────────────┐
+│  #1  🤖 [Type Badge: Agent Persona]   ★ 4.8  👁 1.2k │
+│  ─────────────────────────────────────────────────── │
+│  Senior TypeScript Engineer                          │  ← Title
+│  by @username · 2 days ago                           │  ← Meta
+│                                                      │
+│  A battle-tested persona for code review, arch...    │  ← Description (2 lines truncated)
+│                                                      │
+│  [#typescript] [#code-review] [#senior]              │  ← Tags
+│  ─────────────────────────────────────────────────── │
+│  [▶ Run]  [⧉ Copy]  [↓ Download]  [★ Star]  [↗ Share]│  ← Actions
+└──────────────────────────────────────────────────────┘
+```
+
+### Type Badges
+- `Prompt` — blue
+- `Agent Persona` — violet
+- Color coded consistently across the app
+
+### Prompt Detail Page Layout
+```
+┌─────────────────────────────────┬──────────────────────────┐
+│  Title + meta + tags            │  Author card             │
+│  ─────────────────────────────  │  Stars count             │
+│  Content viewer (monospace)     │  Usage stats             │
+│  with syntax highlight          │  ─────────────────────   │
+│  ─────────────────────────────  │  [★ Star]                │
+│  [▶ Run Prompt]  [⧉ Copy]       │  [⧉ Copy]               │
+│  [↓ Download]    [↗ Share]      │  [↓ Download]           │
+├─────────────────────────────────┴──────────────────────────┤
+│  Comments section                                          │
+└────────────────────────────────────────────────────────────┘
+```
+
+### Prompt Runner / Comparison UI
+- Full-width panel below or separate `/run` route
+- Model selector: multi-select chips (GPT-4o, Claude Sonnet, Gemini Pro etc.)
+- Side-by-side output columns per model selected
+- Below each output: token count, estimated cost, latency
+- "Run All" CTA — prominent, indigo accent
+
+### AI Enhance Button
+- Small button adjacent to the prompt text editor
+- Icon: ✨ sparkle (Lucide `Sparkles`)
+- Tooltip on hover: "Enhance with AI — improve clarity, structure & effectiveness"
+- On click: shows loading spinner inline, replaces/diffs the text
+- Option to accept or revert
+
+### Creator Dashboard (Authenticated)
+- Sidebar nav: Overview / My Prompts / My Personas / Runs / Earnings / Settings
+- Cards with stats: total stars, total copies, total runs, estimated earnings this month
+- Simple table/list of user's own content with quick actions
+
+---
+
+## 9. Responsive Behavior
+
+| Breakpoint | Behavior |
+|------------|----------|
+| `lg` (1024px+) | Full two-column homepage layout |
+| `md` (768px) | Single column, sidebar collapses to bottom section |
+| `sm` (< 768px) | Mobile-first single column, bottom tab bar for nav |
+
+---
+
+## 10. Key UX Principles
+
+1. **Zero friction browsing** — no login required to browse, search, copy or view
+2. **Login wall only for:** creating, starring, running with platform credits, accessing dashboard
+3. **Copy is one click** — the most common action must be the fastest
+4. **Enhance is non-destructive** — always show diff or offer revert after AI enhance
+5. **Runner is opt-in** — don't force model comparison on users who just want to copy
+6. **Empty states are helpful** — new users see curated examples, not blank screens
+
+---
+
+## 11. Micro-interactions & Animations
+
+- Use `tailwindcss-animate` (ships with shadcn) for entrance animations
+- Card hover: subtle `translateY(-2px)` + shadow lift
+- Copy button: check icon swap on success (500ms then revert)
+- Star button: fill animation on toggle
+- AI Enhance: shimmer/skeleton on the textarea while processing
+- Keep animations `prefers-reduced-motion` safe
+
+---
+
+## 12. Accessibility
+
+- All interactive elements keyboard navigable
+- Proper ARIA labels on icon-only buttons (Copy, Download, Share)
+- Color contrast AA minimum throughout
+- Focus rings visible (shadcn handles this by default)
+- Code/prompt content always in `<pre>` / monospace, never truncated without affordance
+
+---
+
+## 13. File & Folder Structure Convention (Frontend)
+
+```
+/app
+  /page.tsx              ← Homepage (ranked feed)
+  /explore/page.tsx      ← Search & filter view
+  /[username]/page.tsx   ← Public creator profile
+  /p/[id]/page.tsx       ← Prompt/Persona detail page
+  /run/page.tsx          ← Prompt runner
+  /dashboard/            ← Authenticated area
+    /page.tsx            ← Overview
+    /prompts/page.tsx
+    /personas/page.tsx
+    /runs/page.tsx
+    /earnings/page.tsx
+/components
+  /ui/                   ← shadcn components (auto-generated)
+  /shared/               ← App-wide shared components
+  /prompt/               ← Prompt card, viewer, editor, enhance button
+  /persona/              ← Persona card, viewer
+  /runner/               ← Model selector, output panel, cost display
+  /dashboard/            ← Dashboard-specific components
+/lib
+  /supabase/             ← Supabase client, auth helpers
+  /api/                  ← API route helpers
+  /utils/                ← Shared utilities
+```

@@ -1,0 +1,528 @@
+# Agora — Product Requirements Document (PRD)
+
+**Version:** 1.0
+**Status:** Draft
+**Last Updated:** 2026-03-05
+
+---
+
+## 1. Product Overview
+
+### 1.1 Problem Statement
+
+There is no single, purpose-built destination for sharing, discovering, and reusing AI prompts and agent personas. Today, people:
+- Manually write prompts and agent configs from scratch every time
+- Share on Twitter/X, Reddit, or GitHub with no discoverability or structure
+- Have no way to run and compare prompts across models before using them
+- Get no recognition or reward for creating prompts that help thousands of others
+
+### 1.2 Solution
+
+**Agora** is an open, community-driven repository for AI prompts and agent personas. Users can publish their best prompts and agent configurations, discover and use what others have built, run prompts across multiple LLMs for comparison, and earn payouts based on community engagement with their contributions.
+
+### 1.3 Target Audience
+
+| Segment | Primary Use Case |
+|---------|-----------------|
+| Developers & engineers building AI apps | Find/share battle-tested agent configs and system prompts |
+| AI content creators & influencers | Share their curated prompts, build reputation, earn payouts |
+| Non-technical power users of ChatGPT/Claude | Discover ready-made prompts without writing from scratch |
+| Businesses | Find ready-made agent configs to integrate into their workflows |
+
+### 1.4 Success Metrics (North Star)
+
+- **DAU/MAU ratio** — community stickiness
+- **Number of unique prompt/persona copies & downloads per week**
+- **Number of prompt runs per week**
+- **Creator payout pool utilization** — signals quality content being rewarded
+- **Month-over-month content growth** (new prompts + personas published)
+
+---
+
+## 2. Content Types
+
+Agora supports two types of shareable items:
+
+### 2.1 Prompt
+- Plain text content (system prompt, user prompt, instruction set)
+- Can include variable placeholders e.g. `{{topic}}`, `{{language}}`
+- Has a title, description, tags, and type metadata
+- Renderable in monospace viewer with copy/download
+
+### 2.2 Agent Persona
+- A structured markdown file (`.md`) that gives an LLM a defined identity, behavior, role, and rules
+- Examples: `Agent.md`, `soul.md`, `CLAUDE.md`, coding agent, researcher agent
+- Same metadata structure as prompts (title, description, tags)
+- Downloaded as `.md` file
+
+Both types share the same card UI, detail page, and engagement mechanics.
+
+---
+
+## 3. Core Features — MVP (V1)
+
+### 3.1 Discovery & Homepage
+
+**Description:** ProductHunt-style ranked feed of prompts and personas, updated daily.
+
+**Requirements:**
+- Homepage shows a ranked list of prompts/personas sorted by engagement score (stars + copies + runs + views) within a rolling time window (today / this week / this month — tabs)
+- Each card shows: rank, type badge, title, author, description preview, tags, star count, view count, action buttons
+- Right sidebar shows: Trending Tags, Top Creators this week, Featured Collection (editorially curated)
+- Fully accessible without login
+- Pagination or infinite scroll (infinite scroll preferred)
+
+**User Stories:**
+- As a visitor, I can browse the homepage and see top-ranked prompts/personas without logging in
+- As a visitor, I can switch between Today / This Week / This Month tabs to explore trending content
+- As a visitor, I can click a tag to filter the feed by that tag
+
+---
+
+### 3.2 Search & Explore
+
+**Description:** Dedicated search and filter page for finding specific prompts/personas.
+
+**Requirements:**
+- Full-text search across title, description, tags, and content
+- Filter by: content type (Prompt / Agent Persona), tags, sort order (trending, newest, most starred, most used)
+- Search results show same card format as homepage
+- URL-driven state (shareable search URLs)
+- Powered by Supabase full-text search (pgvector or `tsvector` depending on scale)
+
+**User Stories:**
+- As a user, I can search "typescript code review" and see relevant prompts and personas
+- As a user, I can filter results to show only Agent Personas
+- As a user, I can sort results by "Most Copied" to find the most practically useful items
+
+---
+
+### 3.3 Prompt / Persona Detail Page
+
+**Description:** Full view of a single prompt or persona with all actions available.
+
+**Requirements:**
+- URL pattern: `/p/[id]` or `/p/[username]/[slug]`
+- Shows: title, type badge, author (avatar + username, links to profile), created/updated date, tags, full description
+- Content viewer: monospace, syntax-aware, line-wrapped, scrollable, with "expand" for long content
+- Action bar: Copy, Download (as `.txt` or `.md`), Star, Share (generates shareable link + X/Twitter share pre-filled), Run
+- Stats: star count, copy count, download count, run count, view/impression count
+- Comments section below (threaded, 1 level deep)
+- Author sidebar card with their other prompts/personas
+
+**User Stories:**
+- As a visitor, I can view the full content of a prompt without logging in
+- As a visitor, I can copy or download a prompt without logging in
+- As a logged-in user, I can star a prompt to save it to my favourites
+- As a logged-in user, I can leave a comment on a prompt
+- As any user, I can share a prompt to X/Twitter with a pre-filled tweet
+
+---
+
+### 3.4 Create & Publish
+
+**Description:** Authenticated form for creating and publishing a new prompt or persona.
+
+**Requirements:**
+- Accessible from navbar CTA ("+ Create") — requires login
+- Step 1 — Content type selection: Prompt or Agent Persona
+- Step 2 — Editor:
+  - Title (required)
+  - Description (required, max 300 chars)
+  - Tags (multi-select + create new, max 5)
+  - Content editor: large textarea, monospace font, supports plain text and markdown
+  - AI Enhance button (see 3.5)
+- Step 3 — Review & Publish
+  - Preview of how the card will look
+  - Publish button — makes it live immediately (fully public)
+- Drafts: user can save as draft before publishing
+- Edit: published items can be edited; version is bumped, edit history tracked (internal)
+
+**User Stories:**
+- As a creator, I can write a prompt and publish it in under 2 minutes
+- As a creator, I can save a draft and come back to it later
+- As a creator, I can edit a published prompt and the updated version goes live
+
+---
+
+### 3.5 AI Enhance
+
+**Description:** One-click AI-powered improvement of the user's prompt or persona content.
+
+**Requirements:**
+- ✨ Enhance button visible in the content editor (above or beside the textarea)
+- Tooltip: "Enhance with AI — improve clarity, structure & effectiveness"
+- On click:
+  - Sends current content to backend
+  - Backend calls LLM (abstracted — provider switchable via env config) with a hardcoded prompt enhancer system prompt
+  - Returns improved version
+- Show diff view: side-by-side or inline diff of original vs enhanced
+- User can: Accept (replaces content), Revert (keeps original), or Accept & Edit (replaces but keeps editor open)
+- Rate limited: free tier users get N enhance calls per day (configurable); paid users get more
+- The enhancer system prompt is hardcoded on the backend and never exposed to the client
+
+**User Stories:**
+- As a creator, I can click Enhance and see an improved version of my prompt before deciding to accept it
+- As a creator, I can revert to my original if I don't like the enhancement
+- As a creator, I know my original content is never overwritten without my confirmation
+
+---
+
+### 3.6 Prompt Runner
+
+**Description:** Run a prompt across one or multiple LLMs and compare outputs side by side.
+
+**MVP Scope (minimal):**
+- Accessible from the detail page ("▶ Run" button) or standalone `/run` page
+- User selects which models to run against (checkboxes): GPT-4o, Claude Sonnet 3.5, Gemini Pro (minimum set)
+- User can provide an optional user message / input if the prompt has `{{variables}}`
+- "Run All" button executes calls in parallel
+- Output panel: one column per model selected
+  - Model name + provider logo
+  - Response text (streaming preferred)
+  - Token count (input + output)
+  - Estimated cost (based on published per-token pricing)
+  - Latency (ms)
+- API key options:
+  - Use own key: user pastes their OpenAI / Anthropic / Google API key (stored in session only, never persisted server-side)
+  - Use Agora credits: deducted from user's credit balance
+
+**Future additions (V2):** eval scoring, save run history, prompt versioning comparison
+
+**User Stories:**
+- As a user, I can run a prompt against GPT-4o and Claude simultaneously and see both outputs
+- As a user, I can use my own API key so I don't consume Agora credits
+- As a user, I can see the cost and token usage for each run to inform my model choice
+
+---
+
+### 3.7 User Authentication
+
+**Requirements:**
+- Email + password auth via Supabase Auth
+- Email verification on signup
+- Password reset via email
+- Session management: JWT via Supabase, refresh token handled client-side
+- Auth state persisted via Supabase SSR helpers for Next.js
+
+**Public vs authenticated access:**
+
+| Action | Public (no login) | Authenticated |
+|--------|------------------|---------------|
+| Browse homepage | ✅ | ✅ |
+| Search | ✅ | ✅ |
+| View detail page | ✅ | ✅ |
+| Copy / Download | ✅ | ✅ |
+| Star / Bookmark | ❌ | ✅ |
+| Comment | ❌ | ✅ |
+| Create / Publish | ❌ | ✅ |
+| Run (own API key) | ❌ | ✅ |
+| Run (Agora credits) | ❌ | ✅ (paid) |
+| AI Enhance | ❌ | ✅ |
+| Dashboard | ❌ | ✅ |
+
+**User Stories:**
+- As a visitor, I can browse and copy prompts without creating an account
+- As a new user, I can sign up with email and password in under 60 seconds
+- As a returning user, I can log in and access all my content and stars
+
+---
+
+### 3.8 User Profile (Public)
+
+**Description:** Public-facing profile page for each creator.
+
+**Requirements:**
+- URL: `/@username` or `/u/[username]`
+- Shows: avatar, display name, username, bio, join date
+- Lists all published prompts and personas (same card format)
+- Shows aggregate stats: total stars received, total copies, total runs triggered
+- No private content shown
+
+**User Stories:**
+- As a visitor, I can view a creator's profile and see all their published work
+- As a creator, I have a shareable profile URL I can add to my bio on X/Twitter
+
+---
+
+### 3.9 Stars & Bookmarks / Collections
+
+**Description:** Logged-in users can star items and organize them into collections.
+
+**Requirements:**
+- Star = single-click save to default "Starred" list
+- Collections: user can create named collections (e.g. "Coding Agents", "My Favs")
+- Add to collection: from the detail page action bar
+- Collections page in dashboard: view/manage all collections
+- Collections are private by default (V1); public collections are a V2 feature
+
+**User Stories:**
+- As a user, I can star a prompt from the feed or detail page with one click
+- As a user, I can organize starred items into named collections
+- As a user, I can access all my starred items from my dashboard
+
+---
+
+### 3.10 Comments
+
+**Description:** Threaded comments on prompt/persona detail pages.
+
+**Requirements:**
+- 1-level threading (reply to top-level comment, no nested replies)
+- Requires login to post
+- Markdown support in comments (basic: bold, italic, inline code)
+- Author can delete their own comments
+- Report button on comments (flags for admin review)
+- Sorted by: newest first (default), or most liked (V2)
+
+**User Stories:**
+- As a user, I can comment on a prompt to share feedback or usage tips
+- As a creator, I can reply to comments on my prompts
+- As a creator, I can delete inappropriate comments on my own prompts
+
+---
+
+### 3.11 Creator Dashboard
+
+**Description:** Private workspace for authenticated users to manage their content and track performance.
+
+**Sections:**
+
+**Overview**
+- Total stars received (all time + this month)
+- Total copies (all time + this month)
+- Total runs triggered
+- Estimated earnings this month
+- Quick links to recent content
+
+**My Prompts & My Personas**
+- Table view of all published + draft content
+- Columns: title, type, status, stars, copies, runs, created date
+- Actions: edit, delete, view live
+
+**Runs**
+- History of prompt runs the user has executed
+- Shows: prompt used, models, cost, date
+- Only available if user has run prompts using Agora credits
+
+**Earnings**
+- Current month engagement score breakdown
+- Estimated payout (calculated from pool allocation)
+- Payout history (previous months)
+- Payout method setup (bank/PayPal — V1 can be manual/Stripe)
+
+**Settings**
+- Update display name, username, bio, avatar
+- Change password
+- API keys management (enter/update/remove own LLM API keys — stored encrypted)
+- Credit balance + top-up
+
+---
+
+## 4. Engagement & Popularity Tracking
+
+### 4.1 Engagement Events (tracked per unique user, not total hits)
+
+| Event | Weight | Notes |
+|-------|--------|-------|
+| View / Impression | 1 | Counted once per user per item per 24h |
+| Copy | 5 | Unique user copies |
+| Download | 5 | Unique user downloads |
+| Star | 10 | Toggle — unstaring removes weight |
+| Comment | 8 | Per unique user per item |
+| Run | 15 | Most valuable signal — active usage |
+| Share click | 3 | Click of share button |
+
+### 4.2 Engagement Score
+
+```
+engagement_score = Σ (event_weight × unique_user_count_for_event)
+```
+
+- Recalculated periodically (e.g. every hour via a Supabase edge function or cron)
+- Used for: homepage ranking, trending detection, payout calculation
+- Separate scores: all-time score vs rolling 30-day score (rolling used for payouts and trending)
+
+### 4.3 Homepage Ranking
+
+- "Today" tab: items published or significantly interacted with in last 24h, sorted by daily engagement score
+- "This Week" / "This Month": sorted by rolling period score
+- New items get a small boost for first 24h to ensure discoverability
+
+---
+
+## 5. Monetization
+
+### 5.1 Free Tier
+
+- Unlimited browsing, copying, downloading
+- Publish up to **10** prompts/personas
+- AI Enhance: **5 uses/day**
+- Prompt Runner: **use own API keys only** (no Agora credits)
+- Comments, stars, collections: unlimited
+
+### 5.2 Paid Plans (Subscription)
+
+| Feature | Free | Pro ($X/mo) |
+|---------|------|-------------|
+| Published items | 10 | Unlimited |
+| AI Enhance per day | 5 | Unlimited |
+| Agora credits included | 0 | $Y credits/mo |
+| Run history saved | ❌ | ✅ |
+| Priority in search results | ❌ | ✅ (minor boost) |
+| Private drafts | ✅ | ✅ |
+
+> Exact pricing TBD. Implement Stripe for subscription billing.
+
+### 5.3 Credits System
+
+- Agora credits used when running prompts via Agora's API keys
+- Credits purchased as top-ups (pay-as-you-go top-up or included in Pro plan)
+- 1 credit = ~$0.01 (TBD based on provider costs + margin)
+- Credit balance shown in navbar for logged-in users
+- Deducted in real-time on run; if balance is 0, user prompted to top up
+
+### 5.4 Creator Payout Program
+
+**Mechanism:** Monthly pool distributed by engagement score
+
+- A fixed monthly pool (e.g. $500–$5000 depending on platform revenue) is allocated for creator payouts
+- Each creator's share = `(creator's 30-day rolling engagement score) / (total platform 30-day engagement score) × pool size`
+- Only content that meets a minimum engagement threshold qualifies (e.g. minimum 10 unique users interacted)
+- Payouts processed monthly (e.g. via Stripe Connect or manual transfer for V1)
+- Creators opt in to the payout program (requires identity/payment info)
+- Payout dashboard shows estimated earnings in real-time as engagement accumulates
+
+---
+
+## 6. Technical Requirements
+
+### 6.1 Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Frontend | Next.js 14+ (App Router) |
+| Styling | Tailwind CSS + shadcn/ui |
+| Backend | Next.js API Routes + Supabase |
+| Database | Supabase (PostgreSQL) |
+| Auth | Supabase Auth (email/password) |
+| File storage | Supabase Storage (avatar uploads) |
+| LLM integration | Abstracted provider layer (OpenAI SDK / Anthropic SDK / Google GenAI SDK) |
+| Payments | Stripe (subscriptions + top-ups) |
+| Deployment | Vercel |
+| Analytics | Posthog or Plausible (privacy-friendly) |
+
+### 6.2 Database Schema (Key Tables)
+
+```sql
+users                  -- auth.users extended with profile data
+prompts                -- id, user_id, type, title, slug, description, content, tags, status, published_at
+collections            -- id, user_id, name
+collection_items       -- collection_id, prompt_id
+stars                  -- user_id, prompt_id, created_at
+comments               -- id, user_id, prompt_id, parent_id, content, created_at
+engagement_events      -- id, user_id, prompt_id, event_type, created_at
+engagement_scores      -- prompt_id, score_alltime, score_30d, score_7d, score_1d, updated_at
+runs                   -- id, user_id, prompt_id, models_used, cost, tokens, created_at
+credits                -- user_id, balance, updated_at
+credit_transactions    -- id, user_id, amount, type (topup/spend), reference, created_at
+payout_records         -- id, user_id, month, score, pool_share, amount, status
+```
+
+### 6.3 API Routes (Key Endpoints)
+
+```
+POST   /api/prompts              -- Create prompt/persona
+GET    /api/prompts/[id]         -- Get single item
+PATCH  /api/prompts/[id]         -- Update item
+DELETE /api/prompts/[id]         -- Delete item
+GET    /api/feed                 -- Homepage ranked feed
+GET    /api/search               -- Search
+POST   /api/enhance              -- AI enhance (authenticated)
+POST   /api/run                  -- Execute prompt run
+POST   /api/stars/[id]           -- Toggle star
+POST   /api/comments             -- Post comment
+GET    /api/comments/[promptId]  -- Get comments for item
+GET    /api/dashboard/stats      -- Creator dashboard stats
+GET    /api/earnings             -- Payout data
+```
+
+### 6.4 Security Requirements
+
+- All user API keys (OpenAI, Anthropic, Google) stored encrypted at rest; never logged; cleared from session on logout
+- Agora's own LLM API keys stored as server-side env variables only, never sent to client
+- The AI Enhance system prompt is hardcoded server-side and never exposed via API response
+- Rate limiting on: enhance endpoint, run endpoint, comment posting
+- CSRF protection on all mutating endpoints
+- Input sanitization on all user-generated content before storage and display
+
+---
+
+## 7. User Flows
+
+### 7.1 New Visitor Discovery Flow
+```
+Homepage → Browse ranked feed → Click prompt card → View detail page
+→ Copy content → (optional) Sign up to star/comment
+```
+
+### 7.2 Creator Publishing Flow
+```
+Sign up → Dashboard → Click "+ Create" → Choose type (Prompt / Persona)
+→ Write content → (optional) Click Enhance → Review diff → Accept
+→ Add title, description, tags → Preview → Publish → Live on feed
+```
+
+### 7.3 Prompt Runner Flow
+```
+Detail page → Click "▶ Run" → Select models → Choose: own key or credits
+→ Click "Run All" → View parallel outputs → Compare cost/tokens/quality
+```
+
+### 7.4 Creator Earning Flow
+```
+Publish quality content → Community discovers, copies, stars, runs
+→ Engagement score accumulates → Month end: pool allocation calculated
+→ Creator sees estimated earnings in dashboard → Payout processed
+```
+
+---
+
+## 8. Out of Scope for V1
+
+The following are explicitly deferred to V2 or later:
+
+- Follow / social graph / personalized feed
+- Public collections / sharing collections
+- Private / unlisted prompts
+- Prompt versioning history (public diff view)
+- Eval scoring (automated quality rating of prompt outputs)
+- Run history (save & revisit past runs)
+- Teams / organization accounts
+- API access for developers (programmatic prompt retrieval)
+- Mobile app
+- Workflow / multi-step chain support
+- Marketplace (paid prompts / one-time purchases)
+- OAuth login (Google, GitHub)
+
+---
+
+## 9. Launch Checklist (MVP)
+
+- [ ] Auth (signup, login, password reset)
+- [ ] Create + publish Prompt and Agent Persona
+- [ ] AI Enhance button (server-side, rate limited)
+- [ ] Homepage ranked feed (Today / This Week / This Month)
+- [ ] Search & filter (Explore page)
+- [ ] Detail page (view, copy, download, star, share, comment)
+- [ ] Prompt Runner (multi-model, own key + credits)
+- [ ] Credits system (balance, deduction, top-up via Stripe)
+- [ ] Free vs Pro subscription tiers (Stripe)
+- [ ] Creator Dashboard (stats, content management, earnings estimate)
+- [ ] Public creator profile page
+- [ ] Collections / Bookmarks
+- [ ] Engagement event tracking + score calculation
+- [ ] Payout calculation logic (dashboard display; manual payout V1)
+- [ ] Share to X/Twitter
+- [ ] Basic analytics (Posthog/Plausible)
+- [ ] SEO: meta tags, OG images per prompt, sitemap
