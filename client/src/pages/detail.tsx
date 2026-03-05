@@ -547,9 +547,11 @@ export default function DetailPage() {
                 <SiX className="w-3.5 h-3.5" />
               </Button>
             </div>
-            <Button variant="default" data-testid="button-run">
-              <Play className="w-4 h-4 mr-1.5" />
-              Run
+            <Button asChild variant="default" data-testid="button-run">
+              <Link href={`/run?promptId=${prompt.id}`}>
+                <Play className="w-4 h-4 mr-1.5" />
+                Run
+              </Link>
             </Button>
           </div>
 

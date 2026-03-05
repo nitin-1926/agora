@@ -3,12 +3,26 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { isAuthenticated } from "./replit_integrations/auth";
 import OpenAI from "openai";
+import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
+
+const anthropic = new Anthropic({
+  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY!,
+  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+});
+
+const MODEL_CONFIG: Record<string, { provider: string; model: string; credits: number }> = {
+  "gpt-4o": { provider: "openai", model: "gpt-4o", credits: 3 },
+  "gpt-3.5-turbo": { provider: "openai", model: "gpt-3.5-turbo", credits: 1 },
+  "claude-sonnet": { provider: "anthropic", model: "claude-sonnet-4-6", credits: 3 },
+  "claude-opus": { provider: "anthropic", model: "claude-opus-4-6", credits: 8 },
+  "claude-haiku": { provider: "anthropic", model: "claude-haiku-4-5", credits: 1 },
+};
 
 function parseId(value: string): number | null {
   const id = parseInt(value, 10);
@@ -434,7 +448,7 @@ export async function registerRoutes(
     }
   });
 
-  // AI Enhance
+  // AI Enhance (streaming)
   app.post("/api/enhance", isAuthenticated, async (req: any, res) => {
     try {
       const { content, type } = req.body;
@@ -456,20 +470,440 @@ Return ONLY the improved persona text, nothing else.`
 - Variable placeholders where appropriate
 Return ONLY the improved prompt text, nothing else.`;
 
-      const response = await openai.chat.completions.create({
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+
+      const stream = await openai.chat.completions.create({
         model: "gpt-4o",
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content },
         ],
         max_tokens: 4096,
+        stream: true,
       });
 
-      const enhanced = response.choices[0]?.message?.content || content;
-      res.json({ enhanced });
+      for await (const chunk of stream) {
+        const text = chunk.choices[0]?.delta?.content;
+        if (text) {
+          res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
+        }
+      }
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.end();
     } catch (error) {
       console.error("Error enhancing:", error);
-      res.status(500).json({ message: "Failed to enhance content" });
+      if (res.headersSent) {
+        res.write(`data: ${JSON.stringify({ error: "Failed to enhance" })}\n\n`);
+        res.end();
+      } else {
+        res.status(500).json({ message: "Failed to enhance content" });
+      }
+    }
+  });
+
+  // Prompt Run (streaming)
+  app.post("/api/run", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { promptId, collectionId, systemPrompt: rawSystemPrompt, model: modelKey, userInput } = req.body;
+
+      if (!modelKey || !MODEL_CONFIG[modelKey]) {
+        return res.status(400).json({ message: "Invalid model" });
+      }
+      if (!userInput || typeof userInput !== "string") {
+        return res.status(400).json({ message: "userInput is required" });
+      }
+
+      const config = MODEL_CONFIG[modelKey];
+
+      await storage.ensureUserCredits(userId);
+      const balance = await storage.getCreditBalance(userId);
+      if (balance < config.credits) {
+        return res.status(402).json({ message: "Insufficient credits", required: config.credits, balance });
+      }
+
+      let systemPrompt = rawSystemPrompt || "";
+      if (promptId) {
+        const prompt = await storage.getPromptById(promptId);
+        if (prompt) systemPrompt = prompt.content;
+      }
+      if (collectionId) {
+        const items = await storage.getCollectionItems(collectionId);
+        if (items.length > 0) {
+          const contextParts = items.map((p, i) => `--- Context ${i + 1}: ${p.title} ---\n${p.content}`);
+          systemPrompt = contextParts.join("\n\n") + (systemPrompt ? `\n\n--- Primary Prompt ---\n${systemPrompt}` : "");
+        }
+      }
+
+      const deducted = await storage.deductCredits(userId, config.credits, `Run: ${modelKey}`);
+      if (!deducted) {
+        return res.status(402).json({ message: "Insufficient credits" });
+      }
+
+      const run = await storage.createPromptRun({
+        userId,
+        promptId: promptId || null,
+        collectionId: collectionId || null,
+        model: modelKey,
+        provider: config.provider,
+        userInput,
+        systemPrompt,
+        creditCost: config.credits,
+      });
+
+      if (promptId) {
+        await storage.trackEngagement(promptId, "run");
+        const prompt = await storage.getPromptById(promptId);
+        if (prompt && prompt.userId !== userId) {
+          const earning = Math.max(1, Math.floor(config.credits * 0.3));
+          await storage.addCredits(prompt.userId, earning, "earning", `Prompt run: ${prompt.title}`);
+        }
+      }
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+      res.write(`data: ${JSON.stringify({ runId: run.id, model: modelKey, creditCost: config.credits })}\n\n`);
+
+      let fullOutput = "";
+      const startTime = Date.now();
+
+      try {
+        if (config.provider === "openai") {
+          const stream = await openai.chat.completions.create({
+            model: config.model,
+            messages: [
+              ...(systemPrompt ? [{ role: "system" as const, content: systemPrompt }] : []),
+              { role: "user" as const, content: userInput },
+            ],
+            max_tokens: 4096,
+            stream: true,
+          });
+          for await (const chunk of stream) {
+            const text = chunk.choices[0]?.delta?.content;
+            if (text) {
+              fullOutput += text;
+              res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
+            }
+          }
+        } else {
+          const stream = anthropic.messages.stream({
+            model: config.model,
+            max_tokens: 8192,
+            ...(systemPrompt ? { system: systemPrompt } : {}),
+            messages: [{ role: "user", content: userInput }],
+          });
+          for await (const event of stream) {
+            if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+              const text = event.delta.text;
+              if (text) {
+                fullOutput += text;
+                res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
+              }
+            }
+          }
+        }
+      } catch (streamError) {
+        console.error("Stream error:", streamError);
+        res.write(`data: ${JSON.stringify({ error: "Stream failed" })}\n\n`);
+      }
+
+      const latencyMs = Date.now() - startTime;
+      const tokenCount = Math.ceil((systemPrompt.length + userInput.length + fullOutput.length) / 4);
+
+      await storage.updatePromptRun(run.id, { output: fullOutput, tokenCount, latencyMs });
+
+      let scores = null;
+      try {
+        const scoreResponse = await openai.chat.completions.create({
+          model: "gpt-4o",
+          messages: [
+            { role: "system", content: `You are an evaluator. Score the following AI response on three dimensions from 0-100. Return ONLY valid JSON: {"relevance": <number>, "coherence": <number>, "helpfulness": <number>}` },
+            { role: "user", content: `User Input: ${userInput.substring(0, 500)}\n\nAI Response: ${fullOutput.substring(0, 2000)}` },
+          ],
+          max_tokens: 100,
+        });
+        const scoreText = scoreResponse.choices[0]?.message?.content || "";
+        const parsed = JSON.parse(scoreText);
+        if (parsed.relevance && parsed.coherence && parsed.helpfulness) {
+          scores = { relevance: Math.min(100, Math.max(0, parsed.relevance)), coherence: Math.min(100, Math.max(0, parsed.coherence)), helpfulness: Math.min(100, Math.max(0, parsed.helpfulness)) };
+          await storage.updatePromptRun(run.id, { scores });
+        }
+      } catch {}
+
+      res.write(`data: ${JSON.stringify({ done: true, runId: run.id, scores, latencyMs, tokenCount })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Error running prompt:", error);
+      if (res.headersSent) {
+        res.write(`data: ${JSON.stringify({ error: "Run failed" })}\n\n`);
+        res.end();
+      } else {
+        res.status(500).json({ message: "Failed to run prompt" });
+      }
+    }
+  });
+
+  // Compare models
+  app.post("/api/run/compare", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { promptId, systemPrompt: rawSystemPrompt, models, userInput } = req.body;
+
+      if (!Array.isArray(models) || models.length < 2 || models.length > 4) {
+        return res.status(400).json({ message: "Select 2-4 models to compare" });
+      }
+      for (const m of models) {
+        if (!MODEL_CONFIG[m]) return res.status(400).json({ message: `Invalid model: ${m}` });
+      }
+
+      const totalCost = models.reduce((sum: number, m: string) => sum + MODEL_CONFIG[m].credits, 0);
+      await storage.ensureUserCredits(userId);
+      const balance = await storage.getCreditBalance(userId);
+      if (balance < totalCost) {
+        return res.status(402).json({ message: "Insufficient credits", required: totalCost, balance });
+      }
+
+      let systemPrompt = rawSystemPrompt || "";
+      if (promptId) {
+        const prompt = await storage.getPromptById(promptId);
+        if (prompt) systemPrompt = prompt.content;
+      }
+
+      const comparison = await storage.createRunComparison(userId, `Compare: ${models.join(" vs ")}`);
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+      res.write(`data: ${JSON.stringify({ comparisonId: comparison.id, models })}\n\n`);
+
+      for (const modelKey of models) {
+        const config = MODEL_CONFIG[modelKey];
+        await storage.deductCredits(userId, config.credits, `Compare run: ${modelKey}`);
+
+        const run = await storage.createPromptRun({
+          userId, promptId: promptId || null, collectionId: null,
+          model: modelKey, provider: config.provider, userInput, systemPrompt, creditCost: config.credits,
+        });
+        await storage.addComparisonRun(comparison.id, run.id);
+
+        res.write(`data: ${JSON.stringify({ modelStart: modelKey, runId: run.id })}\n\n`);
+
+        let fullOutput = "";
+        const startTime = Date.now();
+
+        try {
+          if (config.provider === "openai") {
+            const stream = await openai.chat.completions.create({
+              model: config.model,
+              messages: [
+                ...(systemPrompt ? [{ role: "system" as const, content: systemPrompt }] : []),
+                { role: "user" as const, content: userInput },
+              ],
+              max_tokens: 4096, stream: true,
+            });
+            for await (const chunk of stream) {
+              const text = chunk.choices[0]?.delta?.content;
+              if (text) {
+                fullOutput += text;
+                res.write(`data: ${JSON.stringify({ model: modelKey, content: text })}\n\n`);
+              }
+            }
+          } else {
+            const stream = anthropic.messages.stream({
+              model: config.model, max_tokens: 8192,
+              ...(systemPrompt ? { system: systemPrompt } : {}),
+              messages: [{ role: "user", content: userInput }],
+            });
+            for await (const event of stream) {
+              if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+                const text = event.delta.text;
+                if (text) {
+                  fullOutput += text;
+                  res.write(`data: ${JSON.stringify({ model: modelKey, content: text })}\n\n`);
+                }
+              }
+            }
+          }
+        } catch (e) {
+          console.error(`Stream error for ${modelKey}:`, e);
+        }
+
+        const latencyMs = Date.now() - startTime;
+        await storage.updatePromptRun(run.id, { output: fullOutput, latencyMs, tokenCount: Math.ceil((fullOutput.length) / 4) });
+
+        let scores = null;
+        try {
+          const scoreResponse = await openai.chat.completions.create({
+            model: "gpt-4o",
+            messages: [
+              { role: "system", content: `Score the AI response 0-100. Return ONLY JSON: {"relevance": <n>, "coherence": <n>, "helpfulness": <n>}` },
+              { role: "user", content: `Input: ${userInput.substring(0, 500)}\n\nResponse: ${fullOutput.substring(0, 2000)}` },
+            ],
+            max_tokens: 100,
+          });
+          const parsed = JSON.parse(scoreResponse.choices[0]?.message?.content || "");
+          if (parsed.relevance) {
+            scores = { relevance: parsed.relevance, coherence: parsed.coherence, helpfulness: parsed.helpfulness };
+            await storage.updatePromptRun(run.id, { scores });
+          }
+        } catch {}
+
+        res.write(`data: ${JSON.stringify({ modelDone: modelKey, runId: run.id, scores, latencyMs })}\n\n`);
+      }
+
+      if (promptId) await storage.trackEngagement(promptId, "run");
+      res.write(`data: ${JSON.stringify({ done: true, comparisonId: comparison.id })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Error comparing:", error);
+      if (res.headersSent) {
+        res.write(`data: ${JSON.stringify({ error: "Comparison failed" })}\n\n`);
+        res.end();
+      } else {
+        res.status(500).json({ message: "Failed to compare" });
+      }
+    }
+  });
+
+  // Run history
+  app.get("/api/runs", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const runs = await storage.getRunsByUserId(userId, limit, offset);
+      res.json(runs);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch runs" });
+    }
+  });
+
+  app.get("/api/runs/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseId(req.params.id);
+      if (!id) return res.status(400).json({ message: "Invalid ID" });
+      const run = await storage.getPromptRunById(id);
+      if (!run) return res.status(404).json({ message: "Not found" });
+      res.json(run);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch run" });
+    }
+  });
+
+  // Comparisons
+  app.get("/api/comparisons", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const comparisons = await storage.getComparisonsByUserId(userId);
+      res.json(comparisons);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch comparisons" });
+    }
+  });
+
+  app.get("/api/comparisons/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseId(req.params.id);
+      if (!id) return res.status(400).json({ message: "Invalid ID" });
+      const comparison = await storage.getComparisonById(id);
+      if (!comparison) return res.status(404).json({ message: "Not found" });
+      const runs = await storage.getComparisonRuns(id);
+      res.json({ ...comparison, runs });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch comparison" });
+    }
+  });
+
+  // Model config
+  app.get("/api/models", (_req, res) => {
+    const models = Object.entries(MODEL_CONFIG).map(([key, config]) => ({
+      key,
+      provider: config.provider,
+      model: config.model,
+      credits: config.credits,
+    }));
+    res.json(models);
+  });
+
+  // Credits
+  app.get("/api/credits/balance", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      await storage.ensureUserCredits(userId);
+      const balance = await storage.getCreditBalance(userId);
+      res.json({ balance });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch balance" });
+    }
+  });
+
+  app.get("/api/credits/history", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const history = await storage.getCreditHistory(userId);
+      res.json(history);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch credit history" });
+    }
+  });
+
+  app.post("/api/credits/add", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { amount, tier } = req.body;
+      const tiers: Record<string, number> = { starter: 100, pro: 500, power: 1000 };
+      const creditsToAdd = tiers[tier] || amount;
+      if (!creditsToAdd || creditsToAdd <= 0) {
+        return res.status(400).json({ message: "Invalid amount" });
+      }
+      const tx = await storage.addCredits(userId, creditsToAdd, "purchase", `Purchased ${creditsToAdd} credits (${tier || "custom"})`);
+      const balance = await storage.getCreditBalance(userId);
+      res.json({ transaction: tx, balance });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to add credits" });
+    }
+  });
+
+  // Payouts
+  app.get("/api/payouts", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const payoutList = await storage.getPayoutsByUserId(userId);
+      res.json(payoutList);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch payouts" });
+    }
+  });
+
+  app.post("/api/payouts/request", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { amount } = req.body;
+      if (!amount || amount < 50) {
+        return res.status(400).json({ message: "Minimum payout is 50 credits" });
+      }
+      const balance = await storage.getCreditBalance(userId);
+      if (balance < amount) {
+        return res.status(402).json({ message: "Insufficient balance" });
+      }
+      const payout = await storage.createPayout(userId, amount);
+      res.json(payout);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to request payout" });
+    }
+  });
+
+  // Creator earnings
+  app.get("/api/earnings", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const total = await storage.getCreatorEarnings(userId);
+      res.json({ totalEarnings: total });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch earnings" });
     }
   });
 

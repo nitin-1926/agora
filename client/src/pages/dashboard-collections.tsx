@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { DashboardSidebar } from "./dashboard";
-import { Plus, Trash2, ChevronDown, ChevronRight, X } from "lucide-react";
+import { Plus, Trash2, ChevronDown, ChevronRight, X, Play } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -73,6 +73,12 @@ function CollectionCard({ collection }: { collection: Collection }) {
           </span>
         </button>
 
+        <div className="flex items-center gap-1">
+          <Button asChild size="icon" variant="ghost" data-testid={`button-run-collection-${collection.id}`}>
+            <Link href={`/collections/${collection.id}/run`}>
+              <Play className="w-4 h-4" />
+            </Link>
+          </Button>
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button size="icon" variant="ghost" data-testid={`button-delete-collection-${collection.id}`}>
@@ -97,6 +103,7 @@ function CollectionCard({ collection }: { collection: Collection }) {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        </div>
       </div>
 
       {expanded && (

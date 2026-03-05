@@ -111,65 +111,65 @@ export default function HomePage() {
 
   return (
     <div>
-      <section className="border-b">
-        <div className="mx-auto max-w-7xl px-4 py-16 md:py-24">
-          <div className="max-w-2xl mx-auto text-center space-y-6">
-            <div className="flex items-center justify-center gap-2 flex-wrap">
-              <Badge variant="secondary" className="no-default-hover-elevate no-default-active-elevate">
-                <Sparkles className="w-3 h-3 mr-1" />
-                Open Source
-              </Badge>
-            </div>
-            <h1
-              className="text-4xl md:text-5xl font-bold tracking-tight"
-              data-testid="text-hero-title"
-            >
-              The open repository for prompts, agents & personas
-            </h1>
-            <p
-              className="text-lg text-muted-foreground max-w-lg mx-auto"
-              data-testid="text-hero-subtitle"
-            >
-              Discover, share, and remix the best AI prompts and agent personas. Built by the community, for the community.
-            </p>
-            <form
-              onSubmit={handleSearch}
-              className="flex items-center max-w-md mx-auto gap-2"
-              data-testid="form-search"
-            >
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  type="search"
-                  placeholder="Search prompts, personas, tags..."
-                  value={searchValue}
-                  onChange={(e) => setSearchValue(e.target.value)}
-                  className="pl-9"
-                  data-testid="input-search"
-                />
+      {!isAuthenticated && (
+        <section className="border-b">
+          <div className="mx-auto max-w-7xl px-4 py-16 md:py-24">
+            <div className="max-w-2xl mx-auto text-center space-y-6">
+              <div className="flex items-center justify-center gap-2 flex-wrap">
+                <Badge variant="secondary" className="no-default-hover-elevate no-default-active-elevate">
+                  <Sparkles className="w-3 h-3 mr-1" />
+                  Open Source
+                </Badge>
               </div>
-              <Button type="submit" data-testid="button-search">
-                Search
-              </Button>
-            </form>
-            <div className="flex items-center justify-center gap-2 flex-wrap">
-              {!isAuthenticated && (
+              <h1
+                className="text-4xl md:text-5xl font-bold tracking-tight"
+                data-testid="text-hero-title"
+              >
+                The open repository for prompts, agents & personas
+              </h1>
+              <p
+                className="text-lg text-muted-foreground max-w-lg mx-auto"
+                data-testid="text-hero-subtitle"
+              >
+                Discover, share, and remix the best AI prompts and agent personas. Built by the community, for the community.
+              </p>
+              <form
+                onSubmit={handleSearch}
+                className="flex items-center max-w-md mx-auto gap-2"
+                data-testid="form-search"
+              >
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    placeholder="Search prompts, personas, tags..."
+                    value={searchValue}
+                    onChange={(e) => setSearchValue(e.target.value)}
+                    className="pl-9"
+                    data-testid="input-search"
+                  />
+                </div>
+                <Button type="submit" data-testid="button-search">
+                  Search
+                </Button>
+              </form>
+              <div className="flex items-center justify-center gap-2 flex-wrap">
                 <Button asChild data-testid="button-hero-login">
                   <a href="/api/login">
                     Get Started
                     <ArrowRight className="w-4 h-4 ml-1" />
                   </a>
                 </Button>
-              )}
-              <Link href="/explore">
-                <Button variant="outline" data-testid="link-hero-explore">
-                  Explore All
-                </Button>
-              </Link>
+                <Link href="/explore">
+                  <Button variant="outline" data-testid="link-hero-explore">
+                    Explore All
+                  </Button>
+                </Link>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <div className="mx-auto max-w-7xl px-4 py-8">
         <div className="flex flex-col lg:flex-row gap-8">
@@ -197,13 +197,13 @@ export default function HomePage() {
             </div>
 
             {feedLoading ? (
-              <div className="space-y-3" data-testid="feed-loading">
+              <div className="space-y-4" data-testid="feed-loading">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <PromptCardSkeleton key={i} />
                 ))}
               </div>
             ) : feedItems && feedItems.length > 0 ? (
-              <div className="space-y-3" data-testid="feed-list">
+              <div className="space-y-4" data-testid="feed-list">
                 {feedItems.map((item, index) => (
                   <PromptCard
                     key={item.id}

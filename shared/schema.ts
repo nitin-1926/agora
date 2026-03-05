@@ -104,6 +104,87 @@ export const collectionItems = pgTable(
   ]
 );
 
+export const promptRuns = pgTable(
+  "prompt_runs",
+  {
+    id: serial("id").primaryKey(),
+    userId: varchar("user_id").notNull(),
+    promptId: integer("prompt_id").references(() => prompts.id, { onDelete: "set null" }),
+    collectionId: integer("collection_id").references(() => collections.id, { onDelete: "set null" }),
+    model: varchar("model", { length: 50 }).notNull(),
+    provider: varchar("provider", { length: 20 }).notNull(),
+    userInput: text("user_input").notNull(),
+    systemPrompt: text("system_prompt").notNull().default(""),
+    output: text("output").notNull().default(""),
+    scores: jsonb("scores").$type<{ relevance: number; coherence: number; helpfulness: number } | null>(),
+    tokenCount: integer("token_count").notNull().default(0),
+    creditCost: integer("credit_cost").notNull().default(0),
+    latencyMs: integer("latency_ms").notNull().default(0),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("idx_prompt_runs_user").on(table.userId),
+    index("idx_prompt_runs_prompt").on(table.promptId),
+  ]
+);
+
+export const runComparisons = pgTable("run_comparisons", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull(),
+  title: varchar("title", { length: 200 }).notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const comparisonRuns = pgTable(
+  "comparison_runs",
+  {
+    id: serial("id").primaryKey(),
+    comparisonId: integer("comparison_id").notNull().references(() => runComparisons.id, { onDelete: "cascade" }),
+    runId: integer("run_id").notNull().references(() => promptRuns.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("idx_comparison_runs").on(table.comparisonId),
+  ]
+);
+
+export const creditTransactions = pgTable(
+  "credit_transactions",
+  {
+    id: serial("id").primaryKey(),
+    userId: varchar("user_id").notNull(),
+    type: varchar("type", { length: 20 }).notNull(),
+    amount: integer("amount").notNull(),
+    description: text("description").notNull().default(""),
+    stripePaymentId: varchar("stripe_payment_id"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("idx_credit_transactions_user").on(table.userId),
+  ]
+);
+
+export const userCredits = pgTable("user_credits", {
+  userId: varchar("user_id").primaryKey(),
+  balance: integer("balance").notNull().default(0),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const payouts = pgTable(
+  "payouts",
+  {
+    id: serial("id").primaryKey(),
+    userId: varchar("user_id").notNull(),
+    amount: integer("amount").notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("pending"),
+    stripeTransferId: varchar("stripe_transfer_id"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    processedAt: timestamp("processed_at"),
+  },
+  (table) => [
+    index("idx_payouts_user").on(table.userId),
+  ]
+);
+
 export const insertPromptSchema = createInsertSchema(prompts).omit({
   id: true,
   viewCount: true,
@@ -127,6 +208,20 @@ export const insertCollectionSchema = createInsertSchema(collections).omit({
   createdAt: true,
 });
 
+export const insertPromptRunSchema = createInsertSchema(promptRuns).omit({
+  id: true,
+  output: true,
+  scores: true,
+  tokenCount: true,
+  latencyMs: true,
+  createdAt: true,
+});
+
+export const insertCreditTransactionSchema = createInsertSchema(creditTransactions).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type Prompt = typeof prompts.$inferSelect;
 export type InsertPrompt = z.infer<typeof insertPromptSchema>;
 export type Star = typeof stars.$inferSelect;
@@ -135,3 +230,11 @@ export type InsertComment = z.infer<typeof insertCommentSchema>;
 export type Collection = typeof collections.$inferSelect;
 export type InsertCollection = z.infer<typeof insertCollectionSchema>;
 export type CollectionItem = typeof collectionItems.$inferSelect;
+export type PromptRun = typeof promptRuns.$inferSelect;
+export type InsertPromptRun = z.infer<typeof insertPromptRunSchema>;
+export type RunComparison = typeof runComparisons.$inferSelect;
+export type ComparisonRun = typeof comparisonRuns.$inferSelect;
+export type CreditTransaction = typeof creditTransactions.$inferSelect;
+export type InsertCreditTransaction = z.infer<typeof insertCreditTransactionSchema>;
+export type UserCredit = typeof userCredits.$inferSelect;
+export type Payout = typeof payouts.$inferSelect;

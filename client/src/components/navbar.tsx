@@ -1,9 +1,10 @@
-import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/components/theme-provider";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,13 +12,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Sun, Moon, Plus, Menu, X, Compass, TrendingUp, LayoutDashboard, LogOut, User as UserIcon } from "lucide-react";
+import { Sun, Moon, Plus, Menu, Compass, TrendingUp, LayoutDashboard, LogOut, User as UserIcon, Coins } from "lucide-react";
 
-export function Navbar() {
+interface NavbarProps {
+  onToggleSidebar?: () => void;
+}
+
+export function Navbar({ onToggleSidebar }: NavbarProps) {
   const { user, isAuthenticated, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [location] = useLocation();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const { data: balanceData } = useQuery<{ balance: number }>({
+    queryKey: ["/api/credits/balance"],
+    enabled: isAuthenticated,
+  });
 
   const navLinks = [
     { href: "/", label: "Explore", icon: Compass },
@@ -40,25 +49,39 @@ export function Navbar() {
       <div className="mx-auto max-w-7xl px-4">
         <div className="flex items-center justify-between gap-4 h-14">
           <div className="flex items-center gap-6 flex-wrap">
+            {isAuthenticated && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="lg:hidden"
+                onClick={onToggleSidebar}
+                data-testid="button-toggle-sidebar"
+              >
+                <Menu className="w-4 h-4" />
+              </Button>
+            )}
+
             <Link href="/" data-testid="link-home">
               <span className="text-lg font-bold tracking-tight cursor-pointer">Agora</span>
             </Link>
 
-            <div className="hidden md:flex items-center gap-1 flex-wrap">
-              {navLinks.map((link) => (
-                <Link key={link.href} href={link.href}>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={`gap-1.5 ${location === link.href ? "bg-accent" : ""}`}
-                    data-testid={`link-${link.label.toLowerCase()}`}
-                  >
-                    <link.icon className="w-4 h-4" />
-                    {link.label}
-                  </Button>
-                </Link>
-              ))}
-            </div>
+            {!isAuthenticated && (
+              <div className="hidden md:flex items-center gap-1 flex-wrap">
+                {navLinks.map((link) => (
+                  <Link key={link.href} href={link.href}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className={`gap-1.5 ${location === link.href ? "bg-accent" : ""}`}
+                      data-testid={`link-${link.label.toLowerCase()}`}
+                    >
+                      <link.icon className="w-4 h-4" />
+                      {link.label}
+                    </Button>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -73,10 +96,21 @@ export function Navbar() {
 
             {isAuthenticated ? (
               <>
+                <Link href="/credits">
+                  <Badge
+                    variant="outline"
+                    className="cursor-pointer gap-1 no-default-hover-elevate no-default-active-elevate"
+                    data-testid="badge-nav-credits"
+                  >
+                    <Coins className="w-3 h-3" />
+                    {balanceData?.balance ?? 0}
+                  </Badge>
+                </Link>
+
                 <Link href="/create">
                   <Button size="sm" data-testid="button-create">
                     <Plus className="w-4 h-4 mr-1" />
-                    Create
+                    <span className="hidden sm:inline">Create</span>
                   </Button>
                 </Link>
 
@@ -126,36 +160,8 @@ export function Navbar() {
                 <a href="/api/login">Log in</a>
               </Button>
             )}
-
-            <Button
-              size="icon"
-              variant="ghost"
-              className="md:hidden"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              data-testid="button-mobile-menu"
-            >
-              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-            </Button>
           </div>
         </div>
-
-        {mobileMenuOpen && (
-          <div className="md:hidden border-t py-2 pb-3">
-            {navLinks.map((link) => (
-              <Link key={link.href} href={link.href}>
-                <Button
-                  variant="ghost"
-                  className={`w-full justify-start gap-2 ${location === link.href ? "bg-accent" : ""}`}
-                  onClick={() => setMobileMenuOpen(false)}
-                  data-testid={`link-mobile-${link.label.toLowerCase()}`}
-                >
-                  <link.icon className="w-4 h-4" />
-                  {link.label}
-                </Button>
-              </Link>
-            ))}
-          </div>
-        )}
       </div>
     </nav>
   );

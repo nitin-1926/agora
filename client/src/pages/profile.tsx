@@ -118,7 +118,7 @@ export default function ProfilePage() {
             ))}
           </div>
         ) : userPrompts && userPrompts.length > 0 ? (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {userPrompts.map((prompt) => (
               <PromptCard key={prompt.id} prompt={prompt} author={user} />
             ))}

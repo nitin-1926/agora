@@ -7,11 +7,25 @@ import {
   type InsertCollection,
   type CollectionItem,
   type Star,
+  type PromptRun,
+  type InsertPromptRun,
+  type RunComparison,
+  type ComparisonRun,
+  type CreditTransaction,
+  type InsertCreditTransaction,
+  type UserCredit,
+  type Payout,
   prompts,
   stars,
   comments,
   collections,
   collectionItems,
+  promptRuns,
+  runComparisons,
+  comparisonRuns,
+  creditTransactions,
+  userCredits,
+  payouts,
 } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import type { User } from "@shared/models/auth";
@@ -52,6 +66,27 @@ export interface IStorage {
   getTrendingTags(limit?: number): Promise<{ tag: string; count: number }[]>;
   getTopCreators(limit?: number): Promise<(User & { totalStars: number })[]>;
   getAllTags(): Promise<string[]>;
+
+  createPromptRun(run: InsertPromptRun): Promise<PromptRun>;
+  updatePromptRun(id: number, data: Partial<PromptRun>): Promise<PromptRun | undefined>;
+  getPromptRunById(id: number): Promise<PromptRun | undefined>;
+  getRunsByUserId(userId: string, limit?: number, offset?: number): Promise<PromptRun[]>;
+
+  createRunComparison(userId: string, title: string): Promise<RunComparison>;
+  addComparisonRun(comparisonId: number, runId: number): Promise<ComparisonRun>;
+  getComparisonById(id: number): Promise<RunComparison | undefined>;
+  getComparisonsByUserId(userId: string, limit?: number): Promise<RunComparison[]>;
+  getComparisonRuns(comparisonId: number): Promise<PromptRun[]>;
+
+  getCreditBalance(userId: string): Promise<number>;
+  ensureUserCredits(userId: string): Promise<UserCredit>;
+  addCredits(userId: string, amount: number, type: string, description: string, stripePaymentId?: string): Promise<CreditTransaction>;
+  deductCredits(userId: string, amount: number, description: string): Promise<boolean>;
+  getCreditHistory(userId: string, limit?: number): Promise<CreditTransaction[]>;
+
+  createPayout(userId: string, amount: number): Promise<Payout>;
+  getPayoutsByUserId(userId: string): Promise<Payout[]>;
+  getCreatorEarnings(userId: string): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -388,6 +423,98 @@ export class DatabaseStorage implements IStorage {
       ORDER BY tag
     `);
     return (result.rows as any[]).map((r) => r.tag);
+  }
+
+  async createPromptRun(run: InsertPromptRun): Promise<PromptRun> {
+    const [created] = await db.insert(promptRuns).values(run).returning();
+    return created;
+  }
+
+  async updatePromptRun(id: number, data: Partial<PromptRun>): Promise<PromptRun | undefined> {
+    const [updated] = await db.update(promptRuns).set(data).where(eq(promptRuns.id, id)).returning();
+    return updated;
+  }
+
+  async getPromptRunById(id: number): Promise<PromptRun | undefined> {
+    const [run] = await db.select().from(promptRuns).where(eq(promptRuns.id, id));
+    return run;
+  }
+
+  async getRunsByUserId(userId: string, limit = 20, offset = 0): Promise<PromptRun[]> {
+    return db.select().from(promptRuns).where(eq(promptRuns.userId, userId)).orderBy(desc(promptRuns.createdAt)).limit(limit).offset(offset);
+  }
+
+  async createRunComparison(userId: string, title: string): Promise<RunComparison> {
+    const [created] = await db.insert(runComparisons).values({ userId, title }).returning();
+    return created;
+  }
+
+  async addComparisonRun(comparisonId: number, runId: number): Promise<ComparisonRun> {
+    const [created] = await db.insert(comparisonRuns).values({ comparisonId, runId }).returning();
+    return created;
+  }
+
+  async getComparisonById(id: number): Promise<RunComparison | undefined> {
+    const [comparison] = await db.select().from(runComparisons).where(eq(runComparisons.id, id));
+    return comparison;
+  }
+
+  async getComparisonsByUserId(userId: string, limit = 20): Promise<RunComparison[]> {
+    return db.select().from(runComparisons).where(eq(runComparisons.userId, userId)).orderBy(desc(runComparisons.createdAt)).limit(limit);
+  }
+
+  async getComparisonRuns(comparisonId: number): Promise<PromptRun[]> {
+    const items = await db.select({ runId: comparisonRuns.runId }).from(comparisonRuns).where(eq(comparisonRuns.comparisonId, comparisonId));
+    if (items.length === 0) return [];
+    return db.select().from(promptRuns).where(inArray(promptRuns.id, items.map((i) => i.runId)));
+  }
+
+  async getCreditBalance(userId: string): Promise<number> {
+    const [record] = await db.select().from(userCredits).where(eq(userCredits.userId, userId));
+    return record?.balance ?? 0;
+  }
+
+  async ensureUserCredits(userId: string): Promise<UserCredit> {
+    const [existing] = await db.select().from(userCredits).where(eq(userCredits.userId, userId));
+    if (existing) return existing;
+    const [created] = await db.insert(userCredits).values({ userId, balance: 20 }).returning();
+    await db.insert(creditTransactions).values({ userId, type: "bonus", amount: 20, description: "Welcome bonus credits" });
+    return created;
+  }
+
+  async addCredits(userId: string, amount: number, type: string, description: string, stripePaymentId?: string): Promise<CreditTransaction> {
+    await this.ensureUserCredits(userId);
+    await db.update(userCredits).set({ balance: sql`${userCredits.balance} + ${amount}`, updatedAt: new Date() }).where(eq(userCredits.userId, userId));
+    const [tx] = await db.insert(creditTransactions).values({ userId, type, amount, description, stripePaymentId: stripePaymentId || null }).returning();
+    return tx;
+  }
+
+  async deductCredits(userId: string, amount: number, description: string): Promise<boolean> {
+    await this.ensureUserCredits(userId);
+    const balance = await this.getCreditBalance(userId);
+    if (balance < amount) return false;
+    await db.update(userCredits).set({ balance: sql`${userCredits.balance} - ${amount}`, updatedAt: new Date() }).where(eq(userCredits.userId, userId));
+    await db.insert(creditTransactions).values({ userId, type: "usage", amount: -amount, description });
+    return true;
+  }
+
+  async getCreditHistory(userId: string, limit = 50): Promise<CreditTransaction[]> {
+    return db.select().from(creditTransactions).where(eq(creditTransactions.userId, userId)).orderBy(desc(creditTransactions.createdAt)).limit(limit);
+  }
+
+  async createPayout(userId: string, amount: number): Promise<Payout> {
+    const [payout] = await db.insert(payouts).values({ userId, amount, status: "pending" }).returning();
+    await this.deductCredits(userId, amount, `Payout request #${payout.id}`);
+    return payout;
+  }
+
+  async getPayoutsByUserId(userId: string): Promise<Payout[]> {
+    return db.select().from(payouts).where(eq(payouts.userId, userId)).orderBy(desc(payouts.createdAt));
+  }
+
+  async getCreatorEarnings(userId: string): Promise<number> {
+    const result = await db.select({ total: sql<number>`COALESCE(SUM(${creditTransactions.amount}), 0)` }).from(creditTransactions).where(and(eq(creditTransactions.userId, userId), eq(creditTransactions.type, "earning")));
+    return Number(result[0]?.total || 0);
   }
 }
 

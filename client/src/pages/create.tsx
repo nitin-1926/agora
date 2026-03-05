@@ -104,21 +104,65 @@ export default function CreatePage() {
         .slice(0, 8)
     : [];
 
-  const enhanceMutation = useMutation({
-    mutationFn: async (data: { content: string; type: string }) => {
-      const res = await apiRequest("POST", "/api/enhance", data);
-      return res.json();
-    },
-    onSuccess: (data) => {
-      setOriginalContent(form.getValues("content"));
-      setEnhancedContent(data.enhanced);
-      form.setValue("content", data.enhanced);
-      toast({ description: "Content enhanced by AI" });
-    },
-    onError: () => {
+  const [isEnhancing, setIsEnhancing] = useState(false);
+
+  const handleStreamEnhance = async (data: { content: string; type: string }) => {
+    setIsEnhancing(true);
+    const previousContent = form.getValues("content");
+    setOriginalContent(previousContent);
+    form.setValue("content", "");
+
+    try {
+      const response = await fetch("/api/enhance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to enhance");
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("No reader");
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let accumulated = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (trimmed.startsWith("data: ")) {
+            try {
+              const parsed = JSON.parse(trimmed.slice(6));
+              if (parsed.content) {
+                accumulated += parsed.content;
+                form.setValue("content", accumulated);
+              }
+              if (parsed.done) {
+                setEnhancedContent(accumulated);
+                toast({ description: "Content enhanced by AI" });
+              }
+              if (parsed.error) {
+                throw new Error(parsed.error);
+              }
+            } catch {}
+          }
+        }
+      }
+    } catch {
+      form.setValue("content", previousContent || data.content);
+      setOriginalContent(null);
       toast({ description: "Failed to enhance content", variant: "destructive" });
-    },
-  });
+    }
+    setIsEnhancing(false);
+  };
 
   const createMutation = useMutation({
     mutationFn: async (data: CreateFormValues & { status: string }) => {
@@ -176,7 +220,7 @@ export default function CreatePage() {
       toast({ description: "Add some content first", variant: "destructive" });
       return;
     }
-    enhanceMutation.mutate({ content, type: watchedType });
+    handleStreamEnhance({ content, type: watchedType });
   };
 
   const handleRevertEnhance = () => {
@@ -294,7 +338,7 @@ export default function CreatePage() {
               handleTagKeyDown={handleTagKeyDown}
               handleEnhance={handleEnhance}
               handleRevertEnhance={handleRevertEnhance}
-              isEnhancing={enhanceMutation.isPending}
+              isEnhancing={isEnhancing}
               onBack={() => setStep(1)}
               onNext={() => setStep(3)}
               canProceed={canProceedToStep3}

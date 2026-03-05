@@ -232,7 +232,7 @@ export default function ExplorePage() {
       )}
 
       {isLoading && (
-        <div className="space-y-3" data-testid="loading-skeleton">
+        <div className="space-y-4" data-testid="loading-skeleton">
           {Array.from({ length: 6 }).map((_, i) => (
             <Card key={i} className="p-4">
               <div className="flex gap-3">
@@ -259,7 +259,7 @@ export default function ExplorePage() {
       )}
 
       {!isLoading && results && results.length > 0 && (
-        <div className="space-y-3" data-testid="search-results">
+        <div className="space-y-4" data-testid="search-results">
           {results.map((prompt, index) => (
             <PromptCard
               key={prompt.id}
