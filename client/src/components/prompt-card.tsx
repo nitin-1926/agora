@@ -3,9 +3,10 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Copy, Download, Star, Share2, Play, Eye } from "lucide-react";
+import { Copy, Download, Star, Share2, Eye } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { SaveToCollectionButton } from "@/components/save-to-collection";
 import type { Prompt, User } from "@shared/schema";
 
 interface PromptCardProps {
@@ -203,6 +204,7 @@ export function PromptCard({ prompt, rank, author, isStarred }: PromptCardProps)
                 >
                   <Share2 className="w-3.5 h-3.5" />
                 </Button>
+                <SaveToCollectionButton promptId={prompt.id} />
               </div>
             </div>
           </div>

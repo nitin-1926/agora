@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Star, Copy, Play, FileText, FilePlus2, LayoutDashboard, BookOpen, FolderOpen } from "lucide-react";
+import { Star, Copy, Play, FileText, FilePlus2 } from "lucide-react";
 import type { Prompt } from "@shared/schema";
 
 interface DashboardStats {
@@ -14,33 +14,6 @@ interface DashboardStats {
   promptCount: number;
   draftCount: number;
 }
-
-function DashboardSidebar() {
-  return (
-    <nav className="flex flex-row lg:flex-col gap-1 flex-wrap">
-      <Link href="/dashboard">
-        <Button variant="ghost" size="sm" className="justify-start gap-2 w-full" data-testid="link-dashboard-overview">
-          <LayoutDashboard className="w-4 h-4" />
-          Overview
-        </Button>
-      </Link>
-      <Link href="/dashboard/prompts">
-        <Button variant="ghost" size="sm" className="justify-start gap-2 w-full" data-testid="link-dashboard-prompts">
-          <BookOpen className="w-4 h-4" />
-          My Content
-        </Button>
-      </Link>
-      <Link href="/dashboard/collections">
-        <Button variant="ghost" size="sm" className="justify-start gap-2 w-full" data-testid="link-dashboard-collections">
-          <FolderOpen className="w-4 h-4" />
-          Collections
-        </Button>
-      </Link>
-    </nav>
-  );
-}
-
-export { DashboardSidebar };
 
 export default function DashboardPage() {
   const { user, isAuthenticated } = useAuth();
@@ -78,13 +51,7 @@ export default function DashboardPage() {
   const recent = recentPrompts?.slice(0, 5) || [];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <div className="flex flex-col lg:flex-row gap-8">
-        <div className="lg:w-48 flex-shrink-0">
-          <DashboardSidebar />
-        </div>
-
-        <div className="flex-1 min-w-0">
+    <div className="mx-auto max-w-5xl px-4 py-8">
           <h1 className="text-2xl font-bold mb-6" data-testid="text-page-title">Dashboard</h1>
 
           {statsLoading ? (
@@ -163,8 +130,6 @@ export default function DashboardPage() {
               </Link>
             </Card>
           )}
-        </div>
-      </div>
     </div>
   );
 }

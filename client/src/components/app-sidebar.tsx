@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button";
 import {
   Home,
   Compass,
-  Play,
+  FlaskConical,
   LayoutDashboard,
   BookOpen,
   FolderOpen,
   History,
   Coins,
+  Wallet,
   Plus,
   X,
 } from "lucide-react";
@@ -23,7 +24,7 @@ interface AppSidebarProps {
 const navItems = [
   { href: "/", label: "Home", icon: Home },
   { href: "/explore", label: "Explore", icon: Compass },
-  { href: "/run", label: "Run Prompt", icon: Play },
+  { href: "/run", label: "Playground", icon: FlaskConical },
   { type: "separator" as const, label: "Dashboard" },
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/prompts", label: "My Content", icon: BookOpen },
@@ -31,6 +32,7 @@ const navItems = [
   { type: "separator" as const, label: "Activity" },
   { href: "/run-history", label: "Run History", icon: History },
   { href: "/credits", label: "Credits", icon: Coins },
+  { href: "/payouts", label: "Payouts", icon: Wallet },
 ];
 
 export function AppSidebar({ open, onClose }: AppSidebarProps) {

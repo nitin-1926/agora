@@ -20,7 +20,8 @@ Community-driven platform for publishing, discovering, and running AI prompts an
 - `client/src/App.tsx` — All routes with lazy-loaded pages, conditional sidebar layout for authenticated users
 - `client/src/components/prompt-card.tsx` — Shared prompt card component
 - `client/src/components/navbar.tsx` — Top navbar with auth, dark mode toggle, credit balance
-- `client/src/components/app-sidebar.tsx` — Authenticated sidebar with full navigation
+- `client/src/components/app-sidebar.tsx` — Authenticated sidebar with full navigation (Playground, Payouts links)
+- `client/src/components/save-to-collection.tsx` — Save-to-collection popover with inline collection creation
 - `client/src/components/theme-provider.tsx` — Dark mode provider
 - `client/src/lib/streaming.ts` — Shared SSE streaming utility (streamSSE, fetchSSE)
 
@@ -32,18 +33,17 @@ Community-driven platform for publishing, discovering, and running AI prompts an
 - `/u/:id` — Public user profile
 - `/dashboard` — Creator dashboard overview
 - `/dashboard/prompts` — Manage published/draft content
-- `/dashboard/collections` — Manage collections with Run Collection button
-- `/run` — Prompt runner: single model or compare mode with streaming SSE, model selector, credit cost, quality scores
+- `/dashboard/collections` — Manage collections (Favourites undeletable, heart icon); save-to-collection from prompt cards & detail
+- `/run` — Playground: multi-prompt comparison via "@" mention from collections, single model, side-by-side streaming, LLM council scoring
 - `/run-history` — Past runs with expandable cards, scores, model info
-- `/collections/:id/run` — Collection runner: collection prompts as AI context with streaming
 - `/credits` — Credit balance, purchase tiers, transaction history
-- `/payouts` — Creator earnings summary, payout requests, history
+- `/payouts` — Creator payouts with eligibility checklist (3+ published, 50+ stars, 10+ runs by others, 7+ days, 50+ credits earned), payout requests, history
 
 ## API Routes
 - `GET /api/feed` — Ranked feed with period filter
 - `GET /api/search` — Full-text search with type/sort/tag filters
 - `GET/POST/PATCH/DELETE /api/prompts/:id` — CRUD with Zod validation
-- `POST /api/prompts/:id/star` — Toggle star
+- `POST /api/prompts/:id/star` — Toggle star (auto-syncs with Favourites collection)
 - `POST /api/prompts/:id/track` — Engagement tracking (view/copy/download/run/share)
 - `GET/POST /api/prompts/:id/comments` — Comments with threading
 - `DELETE /api/comments/:id` — Delete own comments (ownership enforced)
@@ -54,6 +54,9 @@ Community-driven platform for publishing, discovering, and running AI prompts an
 - `POST /api/enhance` — AI-powered content enhancement via streaming SSE
 - `POST /api/run` — Run prompt against selected model with streaming SSE + scoring
 - `POST /api/run/compare` — Comparison run across multiple models with streaming SSE
+- `POST /api/run/playground` — Multi-prompt comparison: same model, different prompts, LLM council scoring
+- `GET /api/prompts/:id/collections` — Which of user's collections contain this prompt
+- `GET /api/payouts/eligibility` — Payout eligibility checklist with criteria progress
 - `GET /api/runs` — User's run history
 - `GET /api/models` — Available AI models with credit costs
 - `GET /api/credits/balance` — User's credit balance
@@ -68,7 +71,7 @@ Community-driven platform for publishing, discovering, and running AI prompts an
 - `prompts` — id, userId, type, title, slug, description, content, tags[], status, engagement counts, timestamps
 - `stars` — userId + promptId (unique)
 - `comments` — userId, promptId, parentId (threading), content
-- `collections` — userId, name
+- `collections` — userId, name, isDefault (boolean, for Favourites collection)
 - `collection_items` — collectionId, promptId
 - `prompt_runs` — id, userId, promptId (nullable), collectionId (nullable), model, provider, userInput, systemPrompt, output, scores (jsonb), tokenCount, creditCost, latencyMs, createdAt
 - `run_comparisons` — id, userId, title, createdAt

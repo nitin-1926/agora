@@ -27,6 +27,7 @@ import { SiX } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { SaveToCollectionButton } from "@/components/save-to-collection";
 import type { Prompt, Comment, User } from "@shared/schema";
 
 const CONTENT_COLLAPSE_THRESHOLD = 500;
@@ -546,6 +547,7 @@ export default function DetailPage() {
               <Button onClick={handleShareTwitter} variant="outline" size="icon" data-testid="button-share-twitter">
                 <SiX className="w-3.5 h-3.5" />
               </Button>
+              <SaveToCollectionButton promptId={prompt.id} size="default" />
             </div>
             <Button asChild variant="default" data-testid="button-run">
               <Link href={`/run?promptId=${prompt.id}`}>

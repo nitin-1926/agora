@@ -22,7 +22,6 @@ const DashboardPromptsPage = lazy(() => import("@/pages/dashboard-prompts"));
 const DashboardCollectionsPage = lazy(() => import("@/pages/dashboard-collections"));
 const RunPage = lazy(() => import("@/pages/run"));
 const RunHistoryPage = lazy(() => import("@/pages/run-history"));
-const CollectionRunPage = lazy(() => import("@/pages/collection-run"));
 const CreditsPage = lazy(() => import("@/pages/credits"));
 const PayoutsPage = lazy(() => import("@/pages/payouts"));
 
@@ -48,7 +47,6 @@ function Router() {
         <Route path="/dashboard/collections" component={DashboardCollectionsPage} />
         <Route path="/run" component={RunPage} />
         <Route path="/run-history" component={RunHistoryPage} />
-        <Route path="/collections/:id/run" component={CollectionRunPage} />
         <Route path="/credits" component={CreditsPage} />
         <Route path="/payouts" component={PayoutsPage} />
         <Route component={NotFound} />

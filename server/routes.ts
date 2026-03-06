@@ -218,13 +218,22 @@ export async function registerRoutes(
     }
   });
 
-  // Toggle star
+  // Toggle star (also syncs with Favourites collection)
   app.post("/api/prompts/:id/star", isAuthenticated, async (req: any, res) => {
     try {
       const id = parseId(req.params.id);
       if (!id) return res.status(400).json({ message: "Invalid ID" });
       const userId = req.user.claims.sub;
       const starred = await storage.toggleStar(userId, id);
+      const favCollection = await storage.getOrCreateFavouritesCollection(userId);
+      if (starred) {
+        const alreadyIn = await storage.isInCollection(favCollection.id, id);
+        if (!alreadyIn) {
+          await storage.addToCollection(favCollection.id, id);
+        }
+      } else {
+        await storage.removeFromCollection(favCollection.id, id);
+      }
       res.json({ starred });
     } catch (error) {
       res.status(500).json({ message: "Failed to toggle star" });
@@ -344,10 +353,25 @@ export async function registerRoutes(
       if (collection.userId !== userId) {
         return res.status(403).json({ message: "Forbidden" });
       }
+      if (collection.isDefault) {
+        return res.status(400).json({ message: "Cannot delete the Favourites collection" });
+      }
       await storage.deleteCollection(id);
       res.json({ message: "Deleted" });
     } catch (error) {
       res.status(500).json({ message: "Failed to delete collection" });
+    }
+  });
+
+  app.get("/api/prompts/:id/collections", isAuthenticated, async (req: any, res) => {
+    try {
+      const promptId = parseId(req.params.id);
+      if (!promptId) return res.status(400).json({ message: "Invalid ID" });
+      const userId = req.user.claims.sub;
+      const collectionIds = await storage.getPromptCollectionIds(userId, promptId);
+      res.json(collectionIds);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch prompt collections" });
     }
   });
 
@@ -646,6 +670,162 @@ Return ONLY the improved prompt text, nothing else.`;
     }
   });
 
+  // Playground: run multiple prompts against one model
+  app.post("/api/run/playground", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { promptIds, model: modelKey, userInput } = req.body;
+
+      if (!modelKey || !MODEL_CONFIG[modelKey]) {
+        return res.status(400).json({ message: "Invalid model" });
+      }
+      if (!userInput || typeof userInput !== "string") {
+        return res.status(400).json({ message: "userInput is required" });
+      }
+      if (!Array.isArray(promptIds) || promptIds.length < 1 || promptIds.length > 5) {
+        return res.status(400).json({ message: "Select 1-5 prompts" });
+      }
+
+      const config = MODEL_CONFIG[modelKey];
+      const totalCost = config.credits * promptIds.length;
+
+      await storage.ensureUserCredits(userId);
+      const balance = await storage.getCreditBalance(userId);
+      if (balance < totalCost) {
+        return res.status(402).json({ message: "Insufficient credits", required: totalCost, balance });
+      }
+
+      const promptsData = await Promise.all(promptIds.map((id: number) => storage.getPromptById(id)));
+      const validPrompts = promptsData.filter((p): p is NonNullable<typeof p> => p != null);
+      if (validPrompts.length === 0) {
+        return res.status(400).json({ message: "No valid prompts found" });
+      }
+
+      const comparison = await storage.createRunComparison(userId, `Playground: ${validPrompts.map(p => p.title).join(" vs ")}`);
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+      res.write(`data: ${JSON.stringify({ comparisonId: comparison.id, promptCount: validPrompts.length })}\n\n`);
+
+      const allOutputs: { promptId: number; promptTitle: string; output: string }[] = [];
+
+      for (const prompt of validPrompts) {
+        const deducted = await storage.deductCredits(userId, config.credits, `Playground run: ${prompt.title} (${modelKey})`);
+        if (!deducted) {
+          res.write(`data: ${JSON.stringify({ error: `Insufficient credits for ${prompt.title}` })}\n\n`);
+          continue;
+        }
+
+        const run = await storage.createPromptRun({
+          userId, promptId: prompt.id, collectionId: null,
+          model: modelKey, provider: config.provider, userInput,
+          systemPrompt: prompt.content, creditCost: config.credits,
+        });
+        await storage.addComparisonRun(comparison.id, run.id);
+
+        res.write(`data: ${JSON.stringify({ promptStart: prompt.id, promptTitle: prompt.title, runId: run.id })}\n\n`);
+
+        let fullOutput = "";
+        const startTime = Date.now();
+
+        try {
+          if (config.provider === "openai") {
+            const stream = await openai.chat.completions.create({
+              model: config.model,
+              messages: [
+                { role: "system" as const, content: prompt.content },
+                { role: "user" as const, content: userInput },
+              ],
+              max_tokens: 4096, stream: true,
+            });
+            for await (const chunk of stream) {
+              const text = chunk.choices[0]?.delta?.content;
+              if (text) {
+                fullOutput += text;
+                res.write(`data: ${JSON.stringify({ promptId: prompt.id, content: text })}\n\n`);
+              }
+            }
+          } else {
+            const stream = anthropic.messages.stream({
+              model: config.model, max_tokens: 8192,
+              system: prompt.content,
+              messages: [{ role: "user", content: userInput }],
+            });
+            for await (const event of stream) {
+              if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+                const text = event.delta.text;
+                if (text) {
+                  fullOutput += text;
+                  res.write(`data: ${JSON.stringify({ promptId: prompt.id, content: text })}\n\n`);
+                }
+              }
+            }
+          }
+        } catch (e) {
+          console.error(`Stream error for prompt ${prompt.id}:`, e);
+        }
+
+        const latencyMs = Date.now() - startTime;
+        await storage.updatePromptRun(run.id, { output: fullOutput, latencyMs, tokenCount: Math.ceil(fullOutput.length / 4) });
+
+        let scores = null;
+        try {
+          const scoreResponse = await openai.chat.completions.create({
+            model: "gpt-4o",
+            messages: [
+              { role: "system", content: `Score the AI response 0-100. Return ONLY JSON: {"relevance": <n>, "coherence": <n>, "helpfulness": <n>}` },
+              { role: "user", content: `User Input: ${userInput.substring(0, 500)}\n\nSystem Prompt: ${prompt.content.substring(0, 500)}\n\nResponse: ${fullOutput.substring(0, 2000)}` },
+            ],
+            max_tokens: 100,
+          });
+          const parsed = JSON.parse(scoreResponse.choices[0]?.message?.content || "");
+          if (parsed.relevance) {
+            scores = { relevance: parsed.relevance, coherence: parsed.coherence, helpfulness: parsed.helpfulness };
+            await storage.updatePromptRun(run.id, { scores });
+          }
+        } catch {}
+
+        await storage.trackEngagement(prompt.id, "run");
+        if (prompt.userId !== userId) {
+          const earning = Math.max(1, Math.floor(config.credits * 0.3));
+          await storage.addCredits(prompt.userId, earning, "earning", `Prompt run: ${prompt.title}`);
+        }
+
+        allOutputs.push({ promptId: prompt.id, promptTitle: prompt.title, output: fullOutput });
+        res.write(`data: ${JSON.stringify({ promptDone: prompt.id, runId: run.id, scores, latencyMs })}\n\n`);
+      }
+
+      // LLM Council: comparative scoring across all outputs
+      let councilScores = null;
+      if (allOutputs.length >= 2) {
+        try {
+          const councilPrompt = allOutputs.map((o, i) => `--- Output ${i + 1} (promptId=${o.promptId}): "${o.promptTitle}" ---\n${o.output.substring(0, 1500)}`).join("\n\n");
+          const councilResponse = await openai.chat.completions.create({
+            model: "gpt-4o",
+            messages: [
+              { role: "system", content: `You are an expert evaluator. Compare the following AI outputs generated from different system prompts for the same user query. Rank them and score each output. Use the exact promptId values provided. Return ONLY valid JSON array: [{"promptId": <exactPromptId>, "rank": <1-N>, "overall": <0-100>, "reasoning": "<1 sentence>"}]` },
+              { role: "user", content: `User Query: ${userInput.substring(0, 500)}\n\n${councilPrompt}` },
+            ],
+            max_tokens: 500,
+          });
+          councilScores = JSON.parse(councilResponse.choices[0]?.message?.content || "[]");
+        } catch {}
+      }
+
+      res.write(`data: ${JSON.stringify({ done: true, comparisonId: comparison.id, councilScores })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Error in playground:", error);
+      if (res.headersSent) {
+        res.write(`data: ${JSON.stringify({ error: "Playground run failed" })}\n\n`);
+        res.end();
+      } else {
+        res.status(500).json({ message: "Failed to run playground" });
+      }
+    }
+  });
+
   // Compare models
   app.post("/api/run/compare", isAuthenticated, async (req: any, res) => {
     try {
@@ -868,6 +1048,16 @@ Return ONLY the improved prompt text, nothing else.`;
   });
 
   // Payouts
+  app.get("/api/payouts/eligibility", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const eligibility = await storage.getPayoutEligibility(userId);
+      res.json(eligibility);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch eligibility" });
+    }
+  });
+
   app.get("/api/payouts", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -884,6 +1074,10 @@ Return ONLY the improved prompt text, nothing else.`;
       const { amount } = req.body;
       if (!amount || amount < 50) {
         return res.status(400).json({ message: "Minimum payout is 50 credits" });
+      }
+      const eligibility = await storage.getPayoutEligibility(userId);
+      if (!eligibility.isEligible) {
+        return res.status(403).json({ message: "You do not meet the payout eligibility criteria" });
       }
       const balance = await storage.getCreditBalance(userId);
       if (balance < amount) {

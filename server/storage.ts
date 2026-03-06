@@ -58,6 +58,17 @@ export interface IStorage {
   addToCollection(collectionId: number, promptId: number): Promise<CollectionItem>;
   removeFromCollection(collectionId: number, promptId: number): Promise<void>;
   getCollectionItems(collectionId: number): Promise<Prompt[]>;
+  getOrCreateFavouritesCollection(userId: string): Promise<Collection>;
+  getPromptCollectionIds(userId: string, promptId: number): Promise<number[]>;
+  isInCollection(collectionId: number, promptId: number): Promise<boolean>;
+  getPayoutEligibility(userId: string): Promise<{
+    publishedPrompts: { required: number; current: number; met: boolean };
+    totalStars: { required: number; current: number; met: boolean };
+    promptRunsByOthers: { required: number; current: number; met: boolean };
+    accountAge: { required: number; currentDays: number; met: boolean };
+    totalEarnings: { required: number; current: number; met: boolean };
+    isEligible: boolean;
+  }>;
 
   getUserById(id: string): Promise<User | undefined>;
   getUserStats(userId: string): Promise<{ totalStars: number; totalCopies: number; totalRuns: number; totalViews: number; promptCount: number }>;
@@ -306,7 +317,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getCollectionsByUserId(userId: string): Promise<Collection[]> {
-    return db.select().from(collections).where(eq(collections.userId, userId)).orderBy(desc(collections.createdAt));
+    await this.getOrCreateFavouritesCollection(userId);
+    return db.select().from(collections).where(eq(collections.userId, userId)).orderBy(desc(collections.isDefault), desc(collections.createdAt));
   }
 
   async getCollectionById(id: number): Promise<Collection | undefined> {
@@ -340,6 +352,56 @@ export class DatabaseStorage implements IStorage {
       .where(eq(collectionItems.collectionId, collectionId));
     if (items.length === 0) return [];
     return db.select().from(prompts).where(inArray(prompts.id, items.map((i) => i.promptId)));
+  }
+
+  async getOrCreateFavouritesCollection(userId: string): Promise<Collection> {
+    const [existing] = await db.select().from(collections).where(and(eq(collections.userId, userId), eq(collections.isDefault, true)));
+    if (existing) return existing;
+    const [created] = await db.insert(collections).values({ userId, name: "Favourites", isDefault: true }).returning();
+    return created;
+  }
+
+  async getPromptCollectionIds(userId: string, promptId: number): Promise<number[]> {
+    const result = await db
+      .select({ collectionId: collectionItems.collectionId })
+      .from(collectionItems)
+      .innerJoin(collections, eq(collections.id, collectionItems.collectionId))
+      .where(and(eq(collections.userId, userId), eq(collectionItems.promptId, promptId)));
+    return result.map((r) => r.collectionId);
+  }
+
+  async isInCollection(collectionId: number, promptId: number): Promise<boolean> {
+    const [existing] = await db.select().from(collectionItems).where(and(eq(collectionItems.collectionId, collectionId), eq(collectionItems.promptId, promptId)));
+    return !!existing;
+  }
+
+  async getPayoutEligibility(userId: string) {
+    const publishedResult = await db.select({ count: sql<number>`COUNT(*)` }).from(prompts).where(and(eq(prompts.userId, userId), eq(prompts.status, "published")));
+    const publishedCount = Number(publishedResult[0]?.count || 0);
+
+    const starsResult = await db.select({ total: sql<number>`COALESCE(SUM(${prompts.starCount}), 0)` }).from(prompts).where(and(eq(prompts.userId, userId), eq(prompts.status, "published")));
+    const totalStarsCount = Number(starsResult[0]?.total || 0);
+
+    const runsResult = await db.select({ count: sql<number>`COUNT(*)` }).from(promptRuns).innerJoin(prompts, eq(promptRuns.promptId, prompts.id)).where(and(eq(prompts.userId, userId), sql`${promptRuns.userId} != ${userId}`));
+    const runsByOthers = Number(runsResult[0]?.count || 0);
+
+    const user = await this.getUserById(userId);
+    const accountAgeDays = user?.createdAt ? Math.floor((Date.now() - new Date(user.createdAt).getTime()) / (1000 * 60 * 60 * 24)) : 0;
+
+    const totalEarnings = await this.getCreatorEarnings(userId);
+
+    const criteria = {
+      publishedPrompts: { required: 3, current: publishedCount, met: publishedCount >= 3 },
+      totalStars: { required: 50, current: totalStarsCount, met: totalStarsCount >= 50 },
+      promptRunsByOthers: { required: 10, current: runsByOthers, met: runsByOthers >= 10 },
+      accountAge: { required: 7, currentDays: accountAgeDays, met: accountAgeDays >= 7 },
+      totalEarnings: { required: 50, current: totalEarnings, met: totalEarnings >= 50 },
+    };
+
+    return {
+      ...criteria,
+      isEligible: criteria.publishedPrompts.met && criteria.totalStars.met && criteria.promptRunsByOthers.met && criteria.accountAge.met && criteria.totalEarnings.met,
+    };
   }
 
   async getUserById(id: string): Promise<User | undefined> {

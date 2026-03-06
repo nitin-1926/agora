@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { DashboardSidebar } from "./dashboard";
 import { ExternalLink, Pencil, Trash2, Plus } from "lucide-react";
 import {
   AlertDialog,
@@ -59,13 +58,7 @@ export default function DashboardPromptsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <div className="flex flex-col lg:flex-row gap-8">
-        <div className="lg:w-48 flex-shrink-0">
-          <DashboardSidebar />
-        </div>
-
-        <div className="flex-1 min-w-0">
+    <div className="mx-auto max-w-5xl px-4 py-8">
           <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
             <h1 className="text-2xl font-bold" data-testid="text-page-title">My Content</h1>
             <Link href="/create">
@@ -173,8 +166,6 @@ export default function DashboardPromptsPage() {
               </Link>
             </Card>
           )}
-        </div>
-      </div>
     </div>
   );
 }

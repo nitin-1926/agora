@@ -9,8 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { DashboardSidebar } from "./dashboard";
-import { Plus, Trash2, ChevronDown, ChevronRight, X, Play } from "lucide-react";
+import { Plus, Trash2, ChevronDown, ChevronRight, X, Play, Heart } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -68,41 +67,44 @@ function CollectionCard({ collection }: { collection: Collection }) {
           data-testid={`button-toggle-collection-${collection.id}`}
         >
           {expanded ? <ChevronDown className="w-4 h-4 flex-shrink-0" /> : <ChevronRight className="w-4 h-4 flex-shrink-0" />}
+          {collection.isDefault && <Heart className="w-4 h-4 flex-shrink-0 text-red-500 fill-red-500" />}
           <span className="text-sm font-medium truncate" data-testid={`text-collection-name-${collection.id}`}>
             {collection.name}
           </span>
+          {collection.isDefault && (
+            <Badge variant="secondary" className="text-[10px] no-default-hover-elevate no-default-active-elevate">
+              Default
+            </Badge>
+          )}
         </button>
 
         <div className="flex items-center gap-1">
-          <Button asChild size="icon" variant="ghost" data-testid={`button-run-collection-${collection.id}`}>
-            <Link href={`/collections/${collection.id}/run`}>
-              <Play className="w-4 h-4" />
-            </Link>
-          </Button>
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button size="icon" variant="ghost" data-testid={`button-delete-collection-${collection.id}`}>
-              <Trash2 className="w-4 h-4" />
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete collection</AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to delete "{collection.name}"? The prompts inside won't be deleted.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel data-testid={`button-cancel-delete-collection-${collection.id}`}>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => deleteCollectionMutation.mutate()}
-                data-testid={`button-confirm-delete-collection-${collection.id}`}
-              >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+          {!collection.isDefault && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button size="icon" variant="ghost" data-testid={`button-delete-collection-${collection.id}`}>
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete collection</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Are you sure you want to delete "{collection.name}"? The prompts inside won't be deleted.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel data-testid={`button-cancel-delete-collection-${collection.id}`}>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => deleteCollectionMutation.mutate()}
+                    data-testid={`button-confirm-delete-collection-${collection.id}`}
+                  >
+                    Delete
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
         </div>
       </div>
 
@@ -199,13 +201,7 @@ export default function DashboardCollectionsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <div className="flex flex-col lg:flex-row gap-8">
-        <div className="lg:w-48 flex-shrink-0">
-          <DashboardSidebar />
-        </div>
-
-        <div className="flex-1 min-w-0">
+    <div className="mx-auto max-w-5xl px-4 py-8">
           <h1 className="text-2xl font-bold mb-6" data-testid="text-page-title">Collections</h1>
 
           <form onSubmit={handleCreate} className="flex items-center gap-2 mb-6 flex-wrap" data-testid="form-create-collection">
@@ -246,8 +242,6 @@ export default function DashboardCollectionsPage() {
               </p>
             </Card>
           )}
-        </div>
-      </div>
     </div>
   );
 }
