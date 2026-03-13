@@ -89,7 +89,7 @@ export function PromptCard({ prompt, rank, author, isStarred }: PromptCardProps)
   return (
     <Link href={`/p/${prompt.id}`}>
       <Card
-        className="hover-elevate active-elevate-2 cursor-pointer p-4"
+        className="hover-elevate active-elevate-2 cursor-pointer p-4 mt-[4px] mb-[4px]"
         data-testid={`card-prompt-${prompt.id}`}
       >
         <div className="flex gap-3">
