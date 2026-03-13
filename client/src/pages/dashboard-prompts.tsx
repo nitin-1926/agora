@@ -47,7 +47,7 @@ export default function DashboardPromptsPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-12 text-center">
+      <div className="mx-auto max-w-6xl px-6 py-6 text-center">
         <h1 className="text-2xl font-bold" data-testid="text-login-required">Log in to manage your content</h1>
         <p className="text-muted-foreground mt-2 mb-6">You need to be logged in to view your prompts.</p>
         <Button asChild data-testid="button-login-redirect">
@@ -58,7 +58,7 @@ export default function DashboardPromptsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
           <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
             <h1 className="text-2xl font-bold" data-testid="text-page-title">My Content</h1>
             <Link href="/create">

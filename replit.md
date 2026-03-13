@@ -26,8 +26,8 @@ Community-driven platform for publishing, discovering, and running AI prompts an
 - `client/src/lib/streaming.ts` — Shared SSE streaming utility (streamSSE, fetchSSE)
 
 ## Pages
-- `/` — Homepage with ranked feed (hero hidden for authenticated users), trending tags, top creators sidebar
-- `/explore` — Search & filter with URL-driven state
+- `/` — Combined home+explore page: search bar, type/sort filters (URL-driven), tag filters, ranked feed, trending tags + top creators right sidebar (sticky); hero shown to unauthenticated users only
+- `/explore` — Redirects to `/`
 - `/p/:id` — Prompt detail with content viewer, actions, comments, Run button
 - `/create` — 3-step creation flow with streaming AI enhance
 - `/u/:id` — Public user profile

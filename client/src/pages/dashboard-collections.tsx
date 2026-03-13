@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Plus, Trash2, ChevronDown, ChevronRight, X, Play, Heart } from "lucide-react";
+import { Plus, Trash2, ChevronDown, ChevronRight, X, Heart, Pencil, Check } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,6 +25,8 @@ import type { Collection, Prompt } from "@shared/schema";
 
 function CollectionCard({ collection }: { collection: Collection }) {
   const [expanded, setExpanded] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [renameValue, setRenameValue] = useState(collection.name);
   const { toast } = useToast();
 
   const { data: items, isLoading: itemsLoading } = useQuery<Prompt[]>({
@@ -45,6 +47,20 @@ function CollectionCard({ collection }: { collection: Collection }) {
     },
   });
 
+  const renameMutation = useMutation({
+    mutationFn: async (name: string) => {
+      await apiRequest("PATCH", `/api/collections/${collection.id}`, { name });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/collections"] });
+      setRenaming(false);
+      toast({ description: "Collection renamed" });
+    },
+    onError: () => {
+      toast({ description: "Failed to rename collection", variant: "destructive" });
+    },
+  });
+
   const removeItemMutation = useMutation({
     mutationFn: async (promptId: number) => {
       await apiRequest("DELETE", `/api/collections/${collection.id}/items/${promptId}`);
@@ -58,28 +74,74 @@ function CollectionCard({ collection }: { collection: Collection }) {
     },
   });
 
+  const handleRenameSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = renameValue.trim();
+    if (!name || name === collection.name) { setRenaming(false); return; }
+    renameMutation.mutate(name);
+  };
+
+  const handleRenameKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { setRenaming(false); setRenameValue(collection.name); }
+  };
+
   return (
     <Card className="p-4" data-testid={`card-collection-${collection.id}`}>
       <div className="flex items-center justify-between gap-3">
         <button
           className="flex items-center gap-2 min-w-0 flex-1 text-left"
-          onClick={() => setExpanded(!expanded)}
+          onClick={() => !renaming && setExpanded(!expanded)}
           data-testid={`button-toggle-collection-${collection.id}`}
         >
           {expanded ? <ChevronDown className="w-4 h-4 flex-shrink-0" /> : <ChevronRight className="w-4 h-4 flex-shrink-0" />}
           {collection.isDefault && <Heart className="w-4 h-4 flex-shrink-0 text-red-500 fill-red-500" />}
-          <span className="text-sm font-medium truncate" data-testid={`text-collection-name-${collection.id}`}>
-            {collection.name}
-          </span>
-          {collection.isDefault && (
-            <Badge variant="secondary" className="text-[10px] no-default-hover-elevate no-default-active-elevate">
-              Default
-            </Badge>
+          {renaming ? (
+            <form onSubmit={handleRenameSubmit} className="flex items-center gap-1 flex-1" onClick={(e) => e.stopPropagation()}>
+              <Input
+                value={renameValue}
+                onChange={(e) => setRenameValue(e.target.value)}
+                onKeyDown={handleRenameKeyDown}
+                autoFocus
+                className="h-7 text-sm"
+                data-testid={`input-rename-collection-${collection.id}`}
+              />
+              <Button
+                type="submit"
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7 flex-shrink-0"
+                disabled={renameMutation.isPending}
+                data-testid={`button-confirm-rename-${collection.id}`}
+              >
+                <Check className="w-3.5 h-3.5" />
+              </Button>
+            </form>
+          ) : (
+            <>
+              <span className="text-sm font-medium truncate" data-testid={`text-collection-name-${collection.id}`}>
+                {collection.name}
+              </span>
+              {collection.isDefault && (
+                <Badge variant="secondary" className="text-[10px] no-default-hover-elevate no-default-active-elevate flex-shrink-0">
+                  Default
+                </Badge>
+              )}
+            </>
           )}
         </button>
 
         <div className="flex items-center gap-1">
-          {!collection.isDefault && (
+          {!collection.isDefault && !renaming && (
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => { setRenaming(true); setRenameValue(collection.name); }}
+              data-testid={`button-rename-collection-${collection.id}`}
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </Button>
+          )}
+          {!collection.isDefault && !renaming && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button size="icon" variant="ghost" data-testid={`button-delete-collection-${collection.id}`}>
@@ -135,14 +197,16 @@ function CollectionCard({ collection }: { collection: Collection }) {
                       <span className="text-sm truncate">{prompt.title}</span>
                     </div>
                   </Link>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => removeItemMutation.mutate(prompt.id)}
-                    data-testid={`button-remove-item-${prompt.id}`}
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </Button>
+                  {!collection.isDefault && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => removeItemMutation.mutate(prompt.id)}
+                      data-testid={`button-remove-item-${prompt.id}`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>
@@ -190,7 +254,7 @@ export default function DashboardCollectionsPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-12 text-center">
+      <div className="mx-auto max-w-6xl px-6 py-6 text-center">
         <h1 className="text-2xl font-bold" data-testid="text-login-required">Log in to manage your collections</h1>
         <p className="text-muted-foreground mt-2 mb-6">You need to be logged in to view your collections.</p>
         <Button asChild data-testid="button-login-redirect">
@@ -201,47 +265,47 @@ export default function DashboardCollectionsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
-          <h1 className="text-2xl font-bold mb-6" data-testid="text-page-title">Collections</h1>
+    <div className="mx-auto max-w-6xl px-6 py-6">
+      <h1 className="text-2xl font-bold mb-6" data-testid="text-page-title">Collections</h1>
 
-          <form onSubmit={handleCreate} className="flex items-center gap-2 mb-6 flex-wrap" data-testid="form-create-collection">
-            <Input
-              placeholder="New collection name..."
-              value={newCollectionName}
-              onChange={(e) => setNewCollectionName(e.target.value)}
-              className="max-w-xs"
-              data-testid="input-collection-name"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              disabled={!newCollectionName.trim() || createMutation.isPending}
-              data-testid="button-create-collection"
-            >
-              <Plus className="w-4 h-4 mr-1" />
-              Create
-            </Button>
-          </form>
+      <form onSubmit={handleCreate} className="flex items-center gap-2 mb-6 flex-wrap" data-testid="form-create-collection">
+        <Input
+          placeholder="New collection name..."
+          value={newCollectionName}
+          onChange={(e) => setNewCollectionName(e.target.value)}
+          className="max-w-xs"
+          data-testid="input-collection-name"
+        />
+        <Button
+          type="submit"
+          size="sm"
+          disabled={!newCollectionName.trim() || createMutation.isPending}
+          data-testid="button-create-collection"
+        >
+          <Plus className="w-4 h-4 mr-1" />
+          Create
+        </Button>
+      </form>
 
-          {isLoading ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-16 w-full" />
-              ))}
-            </div>
-          ) : collections && collections.length > 0 ? (
-            <div className="space-y-3">
-              {collections.map((collection) => (
-                <CollectionCard key={collection.id} collection={collection} />
-              ))}
-            </div>
-          ) : (
-            <Card className="p-8 text-center">
-              <p className="text-muted-foreground" data-testid="text-empty-state">
-                No collections yet. Create one to organize your favorite prompts.
-              </p>
-            </Card>
-          )}
+      {isLoading ? (
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-16 w-full" />
+          ))}
+        </div>
+      ) : collections && collections.length > 0 ? (
+        <div className="space-y-3">
+          {collections.map((collection) => (
+            <CollectionCard key={collection.id} collection={collection} />
+          ))}
+        </div>
+      ) : (
+        <Card className="p-8 text-center">
+          <p className="text-muted-foreground" data-testid="text-empty-state">
+            No collections yet. Create one to organize your favorite prompts.
+          </p>
+        </Card>
+      )}
     </div>
   );
 }

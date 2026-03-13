@@ -223,7 +223,7 @@ function CommentItem({
 
 function DetailSkeleton() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <div className="flex flex-col lg:flex-row gap-8">
         <div className="flex-1 min-w-0 space-y-6">
           <div className="space-y-3">
@@ -369,7 +369,7 @@ export default function DetailPage() {
 
   if (!prompt) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-12 text-center">
+      <div className="mx-auto max-w-6xl px-6 py-6 text-center">
         <h1 className="text-2xl font-bold" data-testid="text-not-found">Prompt not found</h1>
         <p className="text-muted-foreground mt-2">This prompt may have been removed or doesn't exist.</p>
         <Link href="/">
@@ -405,7 +405,7 @@ export default function DetailPage() {
   });
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <div className="flex flex-col lg:flex-row gap-8">
         <div className="flex-1 min-w-0 space-y-6">
           <div className="space-y-3">

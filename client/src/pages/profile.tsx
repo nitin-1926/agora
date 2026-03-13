@@ -30,7 +30,7 @@ export default function ProfilePage() {
 
   if (userLoading) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-12">
+      <div className="mx-auto max-w-6xl px-6 py-6">
         <div className="flex items-start gap-6 mb-10">
           <Skeleton className="w-20 h-20 rounded-full flex-shrink-0" />
           <div className="flex-1 space-y-3">
@@ -54,7 +54,7 @@ export default function ProfilePage() {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-12 text-center">
+      <div className="mx-auto max-w-6xl px-6 py-6 text-center">
         <h1 className="text-2xl font-bold" data-testid="text-not-found">User not found</h1>
         <p className="text-muted-foreground mt-2">This user doesn't exist or has been removed.</p>
       </div>
@@ -73,7 +73,7 @@ export default function ProfilePage() {
   ];
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <div className="flex flex-col sm:flex-row items-start gap-6 mb-10">
         <Avatar className="w-20 h-20 flex-shrink-0">
           <AvatarImage src={user.profileImageUrl || undefined} alt={displayName} />

@@ -1,10 +1,8 @@
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
-import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
   Home,
-  Compass,
   FlaskConical,
   LayoutDashboard,
   BookOpen,
@@ -23,10 +21,9 @@ interface AppSidebarProps {
 
 const navItems = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/explore", label: "Explore", icon: Compass },
   { href: "/run", label: "Playground", icon: FlaskConical },
   { type: "separator" as const, label: "Dashboard" },
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/prompts", label: "My Content", icon: BookOpen },
   { href: "/dashboard/collections", label: "Collections", icon: FolderOpen },
   { type: "separator" as const, label: "Activity" },
@@ -38,11 +35,6 @@ const navItems = [
 export function AppSidebar({ open, onClose }: AppSidebarProps) {
   const [location] = useLocation();
   const { isAuthenticated } = useAuth();
-
-  const { data: balanceData } = useQuery<{ balance: number }>({
-    queryKey: ["/api/credits/balance"],
-    enabled: isAuthenticated,
-  });
 
   if (!isAuthenticated) return null;
 
@@ -59,7 +51,7 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
       <aside
         className={`fixed top-14 left-0 bottom-0 w-56 bg-background border-r z-40 transition-transform duration-200 overflow-y-auto
           ${open ? "translate-x-0" : "-translate-x-full"}
-          lg:translate-x-0 lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)]`}
+          lg:translate-x-0 lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:flex-shrink-0`}
         data-testid="app-sidebar"
       >
         <div className="p-3 space-y-1">
@@ -87,8 +79,10 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
               );
             }
 
-            const navItem = item as { href: string; label: string; icon: any };
-            const isActive = location === navItem.href || (navItem.href !== "/" && location.startsWith(navItem.href));
+            const navItem = item as { href: string; label: string; icon: any; exact?: boolean };
+            const isActive = navItem.exact
+              ? location === navItem.href
+              : location === navItem.href || (navItem.href !== "/" && location.startsWith(navItem.href + "/"));
 
             return (
               <Link key={navItem.href} href={navItem.href}>
@@ -101,9 +95,6 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
                 >
                   <navItem.icon className="w-4 h-4" />
                   {navItem.label}
-                  {navItem.label === "Credits" && balanceData && (
-                    <span className="ml-auto text-xs text-muted-foreground">{balanceData.balance}</span>
-                  )}
                 </Button>
               </Link>
             );

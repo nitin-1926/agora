@@ -341,6 +341,26 @@ export async function registerRoutes(
     }
   });
 
+  app.patch("/api/collections/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseId(req.params.id);
+      if (!id) return res.status(400).json({ message: "Invalid ID" });
+      const userId = req.user.claims.sub;
+      const { name } = req.body;
+      if (!name || typeof name !== "string" || !name.trim()) {
+        return res.status(400).json({ message: "Name is required" });
+      }
+      const collection = await storage.getCollectionById(id);
+      if (!collection) return res.status(404).json({ message: "Collection not found" });
+      if (collection.userId !== userId) return res.status(403).json({ message: "Forbidden" });
+      if (collection.isDefault) return res.status(400).json({ message: "Cannot rename the Favourites collection" });
+      const updated = await storage.updateCollectionName(id, name.trim());
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to rename collection" });
+    }
+  });
+
   app.delete("/api/collections/:id", isAuthenticated, async (req: any, res) => {
     try {
       const id = parseId(req.params.id);

@@ -30,7 +30,7 @@ export default function DashboardPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-12 text-center">
+      <div className="mx-auto max-w-6xl px-6 py-6 text-center">
         <h1 className="text-2xl font-bold" data-testid="text-login-required">Log in to access your dashboard</h1>
         <p className="text-muted-foreground mt-2 mb-6">You need to be logged in to view your dashboard.</p>
         <Button asChild data-testid="button-login-redirect">
@@ -51,7 +51,7 @@ export default function DashboardPage() {
   const recent = recentPrompts?.slice(0, 5) || [];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
           <h1 className="text-2xl font-bold mb-6" data-testid="text-page-title">Dashboard</h1>
 
           {statsLoading ? (

@@ -57,7 +57,9 @@ export function PromptCard({ prompt, rank, author, isStarred }: PromptCardProps)
     e.stopPropagation();
     try {
       await apiRequest("POST", `/api/prompts/${prompt.id}/star`);
+      queryClient.invalidateQueries({ queryKey: ["/api/stars"] });
       queryClient.invalidateQueries({ queryKey: ["/api/feed"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/collections"] });
       queryClient.invalidateQueries({ queryKey: ["/api/prompts", prompt.id] });
     } catch {
       toast({ description: "Log in to star prompts", variant: "destructive" });
@@ -105,30 +107,32 @@ export function PromptCard({ prompt, rank, author, isStarred }: PromptCardProps)
           )}
 
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap mb-1">
-              <Badge
-                variant={typeBadgeVariant}
-                className={`text-xs ${typeColor} no-default-hover-elevate no-default-active-elevate`}
-                data-testid={`badge-type-${prompt.id}`}
-              >
-                {typeLabel}
-              </Badge>
-              <h3
-                className="text-sm font-semibold truncate"
-                data-testid={`text-title-${prompt.id}`}
-              >
-                {prompt.title}
-              </h3>
-            </div>
-
-            <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
-              <Avatar className="w-4 h-4">
-                <AvatarImage src={author?.profileImageUrl || undefined} alt={authorName} />
-                <AvatarFallback className="text-[8px]">{authorInitials}</AvatarFallback>
-              </Avatar>
-              <span className="text-xs text-muted-foreground" data-testid={`text-author-${prompt.id}`}>
-                {authorName}
-              </span>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                <Badge
+                  variant={typeBadgeVariant}
+                  className={`text-xs flex-shrink-0 ${typeColor} no-default-hover-elevate no-default-active-elevate`}
+                  data-testid={`badge-type-${prompt.id}`}
+                >
+                  {typeLabel}
+                </Badge>
+                <h3
+                  className="text-sm font-semibold truncate"
+                  data-testid={`text-title-${prompt.id}`}
+                >
+                  {prompt.title}
+                </h3>
+              </div>
+              <div className="flex items-center gap-1.5 flex-shrink-0 text-xs text-muted-foreground ml-2">
+                <span className="hidden sm:inline">by</span>
+                <Avatar className="w-4 h-4">
+                  <AvatarImage src={author?.profileImageUrl || undefined} alt={authorName} />
+                  <AvatarFallback className="text-[8px]">{authorInitials}</AvatarFallback>
+                </Avatar>
+                <span className="hidden sm:inline max-w-[100px] truncate" data-testid={`text-author-${prompt.id}`}>
+                  {authorName}
+                </span>
+              </div>
             </div>
 
             {prompt.description && (

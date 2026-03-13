@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -7,13 +7,11 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Navbar } from "@/components/navbar";
 import { AppSidebar } from "@/components/app-sidebar";
-import { Footer } from "@/components/footer";
 import { useAuth } from "@/hooks/use-auth";
 import NotFound from "@/pages/not-found";
 import { lazy, Suspense } from "react";
 
 const HomePage = lazy(() => import("@/pages/home"));
-const ExplorePage = lazy(() => import("@/pages/explore"));
 const DetailPage = lazy(() => import("@/pages/detail"));
 const CreatePage = lazy(() => import("@/pages/create"));
 const ProfilePage = lazy(() => import("@/pages/profile"));
@@ -38,7 +36,9 @@ function Router() {
     <Suspense fallback={<PageLoader />}>
       <Switch>
         <Route path="/" component={HomePage} />
-        <Route path="/explore" component={ExplorePage} />
+        <Route path="/explore">
+          <Redirect to="/" />
+        </Route>
         <Route path="/p/:id" component={DetailPage} />
         <Route path="/create" component={CreatePage} />
         <Route path="/u/:id" component={ProfilePage} />
@@ -57,9 +57,9 @@ function Router() {
 
 function AuthenticatedLayout({ sidebarOpen, onSidebarClose }: { sidebarOpen: boolean; onSidebarClose: () => void }) {
   return (
-    <div className="flex flex-1">
+    <div className="flex flex-1 min-h-0 overflow-hidden">
       <AppSidebar open={sidebarOpen} onClose={onSidebarClose} />
-      <main className="flex-1 min-w-0">
+      <main className="flex-1 min-w-0 overflow-y-auto">
         <Router />
       </main>
     </div>
@@ -71,16 +71,15 @@ function AppContent() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="h-screen flex flex-col overflow-hidden">
       <Navbar onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
       {isAuthenticated ? (
         <AuthenticatedLayout sidebarOpen={sidebarOpen} onSidebarClose={() => setSidebarOpen(false)} />
       ) : (
-        <main className="flex-1">
+        <main className="flex-1 overflow-y-auto">
           <Router />
         </main>
       )}
-      <Footer />
     </div>
   );
 }

@@ -25,7 +25,6 @@ import { Input } from "@/components/ui/input";
 import {
   Loader2,
   Play,
-  Coins,
   Zap,
   Clock,
   BarChart3,
@@ -348,21 +347,15 @@ export default function RunPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-page-title">
-            <FlaskConical className="w-6 h-6" />
-            Playground
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Run multiple prompts against one model. Compare outputs with AI scoring.
-          </p>
-        </div>
-        <Badge variant="outline" className="gap-1.5 no-default-hover-elevate no-default-active-elevate" data-testid="badge-balance">
-          <Coins className="w-3.5 h-3.5" />
-          {balance} credits
-        </Badge>
+    <div className="mx-auto max-w-6xl px-6 py-6">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-page-title">
+          <FlaskConical className="w-6 h-6" />
+          Playground
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Run multiple prompts against one model. Compare outputs with AI scoring.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

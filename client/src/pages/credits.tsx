@@ -60,7 +60,7 @@ export default function CreditsPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-12 text-center">
+      <div className="mx-auto max-w-6xl px-6 py-6 text-center">
         <h1 className="text-2xl font-bold" data-testid="text-login-required">Log in to manage credits</h1>
         <Button asChild className="mt-4" data-testid="button-login-redirect">
           <a href="/api/login">Log in</a>
@@ -73,7 +73,7 @@ export default function CreditsPage() {
   const earnings = earningsData?.totalEarnings ?? 0;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <div className="flex items-center gap-2 mb-6 flex-wrap">
         <Coins className="w-5 h-5 text-muted-foreground" />
         <h1 className="text-2xl font-bold" data-testid="text-page-title">Credits</h1>

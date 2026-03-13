@@ -271,7 +271,7 @@ export default function CreatePage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="mx-auto max-w-3xl px-6 py-6">
       <div className="mb-8">
         <h1 className="text-2xl font-bold" data-testid="text-page-title">
           Create New {watchedType === "persona" ? "Agent Persona" : "Prompt"}

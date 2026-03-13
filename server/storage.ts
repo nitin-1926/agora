@@ -54,6 +54,7 @@ export interface IStorage {
   getCollectionsByUserId(userId: string): Promise<Collection[]>;
   getCollectionById(id: number): Promise<Collection | undefined>;
   createCollection(collection: InsertCollection): Promise<Collection>;
+  updateCollectionName(id: number, name: string): Promise<Collection | undefined>;
   deleteCollection(id: number): Promise<void>;
   addToCollection(collectionId: number, promptId: number): Promise<CollectionItem>;
   removeFromCollection(collectionId: number, promptId: number): Promise<void>;
@@ -329,6 +330,11 @@ export class DatabaseStorage implements IStorage {
   async createCollection(collection: InsertCollection): Promise<Collection> {
     const [created] = await db.insert(collections).values(collection).returning();
     return created;
+  }
+
+  async updateCollectionName(id: number, name: string): Promise<Collection | undefined> {
+    const [updated] = await db.update(collections).set({ name }).where(eq(collections.id, id)).returning();
+    return updated;
   }
 
   async deleteCollection(id: number): Promise<void> {
