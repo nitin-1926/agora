@@ -96,6 +96,12 @@ export interface IStorage {
   deductCredits(userId: string, amount: number, description: string): Promise<boolean>;
   getCreditHistory(userId: string, limit?: number): Promise<CreditTransaction[]>;
 
+  getDashboardAnalytics(userId: string): Promise<{
+    dailyStats: { date: string; stars: number; runs: number }[];
+    topContent: { title: string; views: number }[];
+    typeBreakdown: { type: string; count: number }[];
+  }>;
+
   createPayout(userId: string, amount: number): Promise<Payout>;
   getPayoutsByUserId(userId: string): Promise<Payout[]>;
   getCreatorEarnings(userId: string): Promise<number>;
@@ -568,6 +574,101 @@ export class DatabaseStorage implements IStorage {
 
   async getCreditHistory(userId: string, limit = 50): Promise<CreditTransaction[]> {
     return db.select().from(creditTransactions).where(eq(creditTransactions.userId, userId)).orderBy(desc(creditTransactions.createdAt)).limit(limit);
+  }
+
+  async getDashboardAnalytics(userId: string): Promise<{
+    dailyStats: { date: string; stars: number; runs: number }[];
+    topContent: { title: string; views: number }[];
+    typeBreakdown: { type: string; count: number }[];
+  }> {
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const userPromptIds = await db
+      .select({ id: prompts.id })
+      .from(prompts)
+      .where(and(eq(prompts.userId, userId), eq(prompts.status, "published")));
+    const promptIds = userPromptIds.map((p) => p.id);
+
+    const dateMap: Record<string, { stars: number; runs: number }> = {};
+    for (let i = 0; i < 30; i++) {
+      const d = new Date();
+      d.setDate(d.getDate() - (29 - i));
+      const key = d.toISOString().split("T")[0];
+      dateMap[key] = { stars: 0, runs: 0 };
+    }
+
+    if (promptIds.length > 0) {
+      const starsByDay = await db
+        .select({
+          day: sql<string>`TO_CHAR(${stars.createdAt}, 'YYYY-MM-DD')`,
+          count: sql<number>`COUNT(*)`,
+        })
+        .from(stars)
+        .where(
+          and(
+            inArray(stars.promptId, promptIds),
+            sql`${stars.createdAt} >= ${thirtyDaysAgo}`
+          )
+        )
+        .groupBy(sql`TO_CHAR(${stars.createdAt}, 'YYYY-MM-DD')`);
+
+      for (const row of starsByDay) {
+        if (dateMap[row.day]) {
+          dateMap[row.day].stars = Number(row.count);
+        }
+      }
+
+      const runsByDay = await db
+        .select({
+          day: sql<string>`TO_CHAR(${promptRuns.createdAt}, 'YYYY-MM-DD')`,
+          count: sql<number>`COUNT(*)`,
+        })
+        .from(promptRuns)
+        .where(
+          and(
+            inArray(promptRuns.promptId, promptIds),
+            sql`${promptRuns.createdAt} >= ${thirtyDaysAgo}`
+          )
+        )
+        .groupBy(sql`TO_CHAR(${promptRuns.createdAt}, 'YYYY-MM-DD')`);
+
+      for (const row of runsByDay) {
+        if (dateMap[row.day]) {
+          dateMap[row.day].runs = Number(row.count);
+        }
+      }
+    }
+
+    const dailyStats = Object.entries(dateMap).map(([date, vals]) => ({
+      date,
+      ...vals,
+    }));
+
+    const topContent = promptIds.length > 0
+      ? await db
+          .select({ title: prompts.title, views: prompts.viewCount })
+          .from(prompts)
+          .where(and(eq(prompts.userId, userId), eq(prompts.status, "published")))
+          .orderBy(desc(prompts.viewCount))
+          .limit(5)
+      : [];
+
+    const typeBreakdownRaw = await db
+      .select({
+        type: prompts.type,
+        count: sql<number>`COUNT(*)`,
+      })
+      .from(prompts)
+      .where(eq(prompts.userId, userId))
+      .groupBy(prompts.type);
+
+    const typeBreakdown = typeBreakdownRaw.map((r) => ({
+      type: r.type === "persona" ? "Agent Personas" : r.type === "prompt" ? "Prompts" : r.type,
+      count: Number(r.count),
+    }));
+
+    return { dailyStats, topContent, typeBreakdown };
   }
 
   async createPayout(userId: string, amount: number): Promise<Payout> {

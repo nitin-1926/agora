@@ -488,6 +488,17 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/dashboard/analytics", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const analytics = await storage.getDashboardAnalytics(userId);
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching dashboard analytics:", error);
+      res.status(500).json({ message: "Failed to fetch dashboard analytics" });
+    }
+  });
+
   app.get("/api/dashboard/prompts", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;

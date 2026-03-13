@@ -26,6 +26,7 @@ Community-driven platform for publishing, discovering, and running AI prompts an
 - `client/src/lib/streaming.ts` — Shared SSE streaming utility (streamSSE, fetchSSE)
 
 ## Pages
+- `/dashboard` — Creator analytics dashboard: compact KPI stat badges (stars, copies, runs, published, drafts), "Performance over time" area chart (stars & runs via Recharts), "Top content" horizontal bar chart (by views), "Content breakdown" donut chart (by type), recent content list
 - `/` — Combined home+explore page: search bar, type/sort filters (URL-driven), tag filters, ranked feed, trending tags + top creators right sidebar (sticky); hero shown to unauthenticated users only
 - `/explore` — Redirects to `/`
 - `/p/:id` — Prompt detail with content viewer, actions, comments, Run button
