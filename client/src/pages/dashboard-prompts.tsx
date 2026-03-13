@@ -70,13 +70,13 @@ export default function DashboardPromptsPage() {
           </div>
 
           {isLoading ? (
-            <div className="space-y-2">
+            <div className="space-y-3">
               {[1, 2, 3, 4, 5].map((i) => (
                 <Skeleton key={i} className="h-16 w-full" />
               ))}
             </div>
           ) : prompts && prompts.length > 0 ? (
-            <div className="space-y-2">
+            <div className="space-y-3">
               {prompts.map((prompt) => (
                 <Card key={prompt.id} className="p-4" data-testid={`card-prompt-${prompt.id}`}>
                   <div className="flex items-center justify-between gap-3">

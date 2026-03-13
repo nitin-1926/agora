@@ -29,21 +29,25 @@ function parseId(value: string): number | null {
   return Number.isNaN(id) || id <= 0 ? null : id;
 }
 
+function sanitizeTag(tag: string): string {
+  return tag.toLowerCase().replace(/<[^>]*>/g, "").trim();
+}
+
 const createPromptSchema = z.object({
-  title: z.string().min(1).max(200),
-  description: z.string().max(300).default(""),
+  title: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(300).default(""),
   content: z.string().default(""),
   type: z.enum(["prompt", "persona", "rules"]).default("prompt"),
-  tags: z.array(z.string()).max(10).default([]),
+  tags: z.array(z.string().max(50).transform(sanitizeTag).pipe(z.string().min(1))).max(10).default([]),
   status: z.enum(["draft", "published"]).default("draft"),
 });
 
 const updatePromptSchema = z.object({
-  title: z.string().min(1).max(200).optional(),
-  description: z.string().max(300).optional(),
+  title: z.string().trim().min(1).max(200).optional(),
+  description: z.string().trim().max(300).optional(),
   content: z.string().optional(),
   type: z.enum(["prompt", "persona", "rules"]).optional(),
-  tags: z.array(z.string()).max(10).optional(),
+  tags: z.array(z.string().max(50).transform(sanitizeTag).pipe(z.string().min(1))).max(10).optional(),
   status: z.enum(["draft", "published"]).optional(),
 });
 
@@ -290,6 +294,9 @@ export async function registerRoutes(
       const { content, parentId } = req.body;
       if (!content || typeof content !== "string" || content.trim().length === 0) {
         return res.status(400).json({ message: "Content is required" });
+      }
+      if (content.trim().length > 2000) {
+        return res.status(400).json({ message: "Comment must be 2000 characters or less" });
       }
       const comment = await storage.createComment({
         userId,

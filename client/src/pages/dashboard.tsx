@@ -267,13 +267,13 @@ export default function DashboardPage() {
       </div>
 
       {promptsLoading ? (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {[1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-16 w-full" />
           ))}
         </div>
       ) : recent.length > 0 ? (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {recent.map((prompt) => (
             <Link key={prompt.id} href={`/p/${prompt.id}`}>
               <Card className="p-3 hover-elevate active-elevate-2 cursor-pointer" data-testid={`card-recent-${prompt.id}`}>
@@ -292,7 +292,7 @@ export default function DashboardPage() {
                     <span className={`px-2 py-0.5 rounded-md ${
                       prompt.status === "published"
                         ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300"
-                        : "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300"
+                        : "bg-yellow-100 text-yellow-700 dark:bg-yellow-300"
                     }`}>
                       {prompt.status}
                     </span>

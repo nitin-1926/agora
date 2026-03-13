@@ -278,6 +278,7 @@ export class DatabaseStorage implements IStorage {
         promptId: comments.promptId,
         parentId: comments.parentId,
         content: comments.content,
+        isDeleted: comments.isDeleted,
         createdAt: comments.createdAt,
         userName: users.firstName,
         userLastName: users.lastName,
@@ -293,19 +294,22 @@ export class DatabaseStorage implements IStorage {
       userId: r.userId,
       promptId: r.promptId,
       parentId: r.parentId,
-      content: r.content,
+      content: r.isDeleted ? null : r.content,
+      isDeleted: r.isDeleted,
       createdAt: r.createdAt,
-      user: r.userName
-        ? {
-            id: r.userId,
-            email: null,
-            firstName: r.userName,
-            lastName: r.userLastName,
-            profileImageUrl: r.userImage,
-            createdAt: null,
-            updatedAt: null,
-          }
-        : undefined,
+      user: r.isDeleted
+        ? undefined
+        : r.userName
+          ? {
+              id: r.userId,
+              email: null,
+              firstName: r.userName,
+              lastName: r.userLastName,
+              profileImageUrl: r.userImage,
+              createdAt: null,
+              updatedAt: null,
+            }
+          : undefined,
     })) as any;
   }
 
@@ -320,7 +324,16 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteComment(id: number): Promise<void> {
-    await db.delete(comments).where(eq(comments.id, id));
+    const replies = await db
+      .select({ id: comments.id })
+      .from(comments)
+      .where(eq(comments.parentId, id));
+
+    if (replies.length > 0) {
+      await db.update(comments).set({ isDeleted: true }).where(eq(comments.id, id));
+    } else {
+      await db.delete(comments).where(eq(comments.id, id));
+    }
   }
 
   async getCollectionsByUserId(userId: string): Promise<Collection[]> {

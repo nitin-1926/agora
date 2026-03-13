@@ -73,6 +73,7 @@ export const comments = pgTable(
       .references(() => prompts.id, { onDelete: "cascade" }),
     parentId: integer("parent_id"),
     content: text("content").notNull(),
+    isDeleted: boolean("is_deleted").notNull().default(false),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [

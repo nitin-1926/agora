@@ -70,6 +70,7 @@ function getAuthorInitials(user?: User | null) {
 
 interface CommentWithUser extends Comment {
   user?: User | null;
+  isDeleted?: boolean;
 }
 
 function CommentItem({
@@ -119,6 +120,41 @@ function CommentItem({
 
   const authorName = getAuthorName(comment.user);
   const authorInitials = getAuthorInitials(comment.user);
+
+  if (comment.isDeleted) {
+    return (
+      <div data-testid={`comment-${comment.id}`}>
+        <div className="flex gap-3">
+          <Avatar className="w-8 h-8">
+            <AvatarFallback className="text-xs">?</AvatarFallback>
+          </Avatar>
+          <div className="flex-1 min-w-0">
+            <span className="text-xs text-muted-foreground" data-testid={`text-comment-time-${comment.id}`}>
+              {formatRelativeTime(comment.createdAt)}
+            </span>
+            <p className="text-sm mt-1 italic text-muted-foreground" data-testid={`text-comment-content-${comment.id}`}>
+              [deleted]
+            </p>
+
+            {replies.length > 0 && (
+              <div className="mt-3 space-y-3 pl-2 border-l-2 border-border">
+                {replies.map((reply) => (
+                  <CommentItem
+                    key={reply.id}
+                    comment={reply}
+                    replies={[]}
+                    promptId={promptId}
+                    isAuthenticated={isAuthenticated}
+                    currentUserId={currentUserId}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div data-testid={`comment-${comment.id}`}>
@@ -250,7 +286,7 @@ export default function DetailPage() {
   const params = useParams<{ id: string }>();
   const promptId = parseInt(params.id || "0");
   const { toast } = useToast();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [contentExpanded, setContentExpanded] = useState(false);
   const [commentContent, setCommentContent] = useState("");
   const [copySuccess, setCopySuccess] = useState(false);
@@ -280,6 +316,12 @@ export default function DetailPage() {
   });
 
   const isStarred = starredData?.starred || false;
+
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      window.location.href = `/api/login?returnTo=/p/${promptId}`;
+    }
+  }, [authLoading, isAuthenticated, promptId]);
 
   useEffect(() => {
     if (promptId) {
@@ -365,7 +407,7 @@ export default function DetailPage() {
     );
   };
 
-  if (promptLoading) return <DetailSkeleton />;
+  if (promptLoading || authLoading) return <DetailSkeleton />;
 
   if (!prompt) {
     return (
@@ -559,28 +601,6 @@ export default function DetailPage() {
             </Button>
           </div>
 
-          <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
-            <span className="flex items-center gap-1.5" data-testid="stat-stars">
-              <Star className="w-4 h-4" />
-              {prompt.starCount} stars
-            </span>
-            <span className="flex items-center gap-1.5" data-testid="stat-views">
-              <Eye className="w-4 h-4" />
-              {prompt.viewCount} views
-            </span>
-            <span className="flex items-center gap-1.5" data-testid="stat-copies">
-              <Copy className="w-4 h-4" />
-              {prompt.copyCount} copies
-            </span>
-            <span className="flex items-center gap-1.5" data-testid="stat-downloads">
-              <Download className="w-4 h-4" />
-              {prompt.downloadCount} downloads
-            </span>
-            <span className="flex items-center gap-1.5" data-testid="stat-runs">
-              <Play className="w-4 h-4" />
-              {prompt.runCount} runs
-            </span>
-          </div>
 
           <Separator />
 
@@ -595,14 +615,20 @@ export default function DetailPage() {
                 <Textarea
                   placeholder="Share your thoughts..."
                   value={commentContent}
-                  onChange={(e) => setCommentContent(e.target.value)}
+                  onChange={(e) => {
+                    if (e.target.value.length <= 2000) setCommentContent(e.target.value);
+                  }}
+                  maxLength={2000}
                   className="min-h-[100px]"
                   data-testid="input-comment"
                 />
-                <div className="flex justify-end">
+                <div className="flex items-center justify-between">
+                  <span className={`text-xs ${commentContent.length > 1900 ? "text-destructive" : "text-muted-foreground"}`} data-testid="text-comment-char-count">
+                    {commentContent.length}/2000
+                  </span>
                   <Button
                     onClick={() => commentMutation.mutate(commentContent)}
-                    disabled={!commentContent.trim() || commentMutation.isPending}
+                    disabled={!commentContent.trim() || commentContent.length > 2000 || commentMutation.isPending}
                     data-testid="button-submit-comment"
                   >
                     {commentMutation.isPending ? "Posting..." : "Post Comment"}
@@ -641,7 +667,7 @@ export default function DetailPage() {
           </div>
         </div>
 
-        <aside className="w-full lg:w-80 space-y-4 flex-shrink-0">
+        <aside className="w-full lg:w-80 space-y-4 flex-shrink-0 sticky top-6 self-start">
           <Card className="p-4" data-testid="card-author">
             <div className="flex items-center gap-3 mb-3">
               <Link href={`/u/${prompt.userId}`}>
