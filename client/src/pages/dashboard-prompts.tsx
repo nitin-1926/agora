@@ -86,15 +86,19 @@ export default function DashboardPromptsPage() {
                         className={`text-xs no-default-hover-elevate no-default-active-elevate ${
                           prompt.type === "persona"
                             ? "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300"
+                            : prompt.type === "rules"
+                            ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300"
                             : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
                         }`}
                         data-testid={`badge-type-${prompt.id}`}
                       >
-                        {prompt.type === "persona" ? "Persona" : "Prompt"}
+                        {prompt.type === "persona" ? "Persona" : prompt.type === "rules" ? "Rules" : "Prompt"}
                       </Badge>
-                      <span className="text-sm font-medium truncate" data-testid={`text-title-${prompt.id}`}>
-                        {prompt.title}
-                      </span>
+                      <Link href={`/p/${prompt.id}`}>
+                        <span className="text-sm font-medium truncate cursor-pointer hover:underline" data-testid={`text-title-${prompt.id}`}>
+                          {prompt.title}
+                        </span>
+                      </Link>
                       <Badge
                         variant="outline"
                         className={`text-xs no-default-hover-elevate no-default-active-elevate ${
@@ -115,13 +119,11 @@ export default function DashboardPromptsPage() {
                         <span data-testid={`text-views-${prompt.id}`}>{prompt.viewCount} views</span>
                       </div>
 
-                      {prompt.status === "published" && (
-                        <Link href={`/p/${prompt.id}`}>
-                          <Button size="icon" variant="ghost" data-testid={`button-view-${prompt.id}`}>
-                            <ExternalLink className="w-4 h-4" />
-                          </Button>
-                        </Link>
-                      )}
+                      <Link href={`/p/${prompt.id}`}>
+                        <Button size="icon" variant="ghost" data-testid={`button-view-${prompt.id}`}>
+                          <ExternalLink className="w-4 h-4" />
+                        </Button>
+                      </Link>
 
                       <Link href={`/create?edit=${prompt.id}`}>
                         <Button size="icon" variant="ghost" data-testid={`button-edit-${prompt.id}`}>

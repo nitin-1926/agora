@@ -20,9 +20,11 @@ export function PromptCard({ prompt, rank, author, isStarred }: PromptCardProps)
   const { toast } = useToast();
 
   const typeBadgeVariant = prompt.type === "persona" ? "secondary" : "outline";
-  const typeLabel = prompt.type === "persona" ? "Agent Persona" : "Prompt";
+  const typeLabel = prompt.type === "persona" ? "Agent Persona" : prompt.type === "rules" ? "Rules" : "Prompt";
   const typeColor = prompt.type === "persona"
     ? "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300"
+    : prompt.type === "rules"
+    ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300"
     : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300";
 
   const handleCopy = async (e: React.MouseEvent) => {

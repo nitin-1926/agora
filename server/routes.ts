@@ -33,7 +33,7 @@ const createPromptSchema = z.object({
   title: z.string().min(1).max(200),
   description: z.string().max(300).default(""),
   content: z.string().default(""),
-  type: z.enum(["prompt", "persona"]).default("prompt"),
+  type: z.enum(["prompt", "persona", "rules"]).default("prompt"),
   tags: z.array(z.string()).max(10).default([]),
   status: z.enum(["draft", "published"]).default("draft"),
 });
@@ -42,7 +42,7 @@ const updatePromptSchema = z.object({
   title: z.string().min(1).max(200).optional(),
   description: z.string().max(300).optional(),
   content: z.string().optional(),
-  type: z.enum(["prompt", "persona"]).optional(),
+  type: z.enum(["prompt", "persona", "rules"]).optional(),
   tags: z.array(z.string()).max(10).optional(),
   status: z.enum(["draft", "published"]).optional(),
 });
@@ -123,13 +123,19 @@ export async function registerRoutes(
   });
 
   // Single prompt
-  app.get("/api/prompts/:id", async (req, res) => {
+  app.get("/api/prompts/:id", async (req: any, res) => {
     try {
       const id = parseId(req.params.id);
       if (!id) return res.status(400).json({ message: "Invalid ID" });
       const prompt = await storage.getPromptById(id);
       if (!prompt) {
         return res.status(404).json({ message: "Not found" });
+      }
+      if (prompt.status === "draft") {
+        const userId = req.user?.claims?.sub;
+        if (!userId || prompt.userId !== userId) {
+          return res.status(404).json({ message: "Not found" });
+        }
       }
       res.json(prompt);
     } catch (error) {

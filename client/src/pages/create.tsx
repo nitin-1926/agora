@@ -24,6 +24,7 @@ import {
 import {
   MessageSquare,
   User,
+  BookMarked,
   ArrowLeft,
   ArrowRight,
   Sparkles,
@@ -39,9 +40,12 @@ import {
   Download,
   Share2,
 } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import type { Prompt } from "@shared/schema";
+import type { User } from "@shared/models/auth";
 
 const createFormSchema = z.object({
-  type: z.enum(["prompt", "persona"]),
+  type: z.enum(["prompt", "persona", "rules"]),
   title: z.string().min(1, "Title is required").max(200, "Title must be under 200 characters"),
   description: z.string().min(1, "Description is required").max(300, "Description must be under 300 characters"),
   content: z.string().min(1, "Content is required"),
@@ -59,6 +63,16 @@ export default function CreatePage() {
   const [showTagSuggestions, setShowTagSuggestions] = useState(false);
   const [enhancedContent, setEnhancedContent] = useState<string | null>(null);
   const [originalContent, setOriginalContent] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<"draft" | "publish" | null>(null);
+
+  const searchParams = new URLSearchParams(window.location.search);
+  const editId = searchParams.get("edit");
+  const isEditMode = !!editId;
+
+  const { data: editPrompt, isLoading: editLoading } = useQuery<Prompt>({
+    queryKey: ["/api/prompts", editId],
+    enabled: !!editId,
+  });
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -83,6 +97,18 @@ export default function CreatePage() {
       tags: [],
     },
   });
+
+  useEffect(() => {
+    if (editPrompt) {
+      form.reset({
+        type: editPrompt.type as "prompt" | "persona" | "rules",
+        title: editPrompt.title,
+        description: editPrompt.description || "",
+        content: editPrompt.content || "",
+        tags: editPrompt.tags || [],
+      });
+    }
+  }, [editPrompt, form]);
 
   const watchedType = form.watch("type");
   const watchedTitle = form.watch("title");
@@ -166,16 +192,25 @@ export default function CreatePage() {
 
   const createMutation = useMutation({
     mutationFn: async (data: CreateFormValues & { status: string }) => {
+      if (isEditMode && editId) {
+        const res = await apiRequest("PATCH", `/api/prompts/${editId}`, data);
+        return res.json();
+      }
       const res = await apiRequest("POST", "/api/prompts", data);
       return res.json();
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/feed"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/prompts"] });
+      if (isEditMode) {
+        queryClient.invalidateQueries({ queryKey: ["/api/prompts", editId] });
+      }
       toast({ description: data.status === "published" ? "Published successfully" : "Saved as draft" });
+      setPendingAction(null);
       navigate(`/p/${data.id}`);
     },
     onError: () => {
+      setPendingAction(null);
       toast({ description: "Failed to save", variant: "destructive" });
     },
   });
@@ -233,6 +268,7 @@ export default function CreatePage() {
   };
 
   const handlePublish = () => {
+    setPendingAction("publish");
     form.handleSubmit((values) => {
       createMutation.mutate({ ...values, status: "published" });
     })();
@@ -244,6 +280,7 @@ export default function CreatePage() {
       toast({ description: "Title is required to save a draft", variant: "destructive" });
       return;
     }
+    setPendingAction("draft");
     createMutation.mutate({
       ...values,
       description: values.description || "",
@@ -252,13 +289,13 @@ export default function CreatePage() {
     });
   };
 
-  const canProceedToStep2 = watchedType === "prompt" || watchedType === "persona";
+  const canProceedToStep2 = watchedType === "prompt" || watchedType === "persona" || watchedType === "rules";
   const canProceedToStep3 =
     watchedTitle.trim().length > 0 &&
     watchedDescription.trim().length > 0 &&
     watchedContent.trim().length > 0;
 
-  if (authLoading) {
+  if (authLoading || (isEditMode && editLoading)) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -270,14 +307,16 @@ export default function CreatePage() {
     return null;
   }
 
+  const typeLabel = watchedType === "persona" ? "Agent Persona" : watchedType === "rules" ? "Rules" : "Prompt";
+
   return (
     <div className="mx-auto max-w-3xl px-6 py-6">
       <div className="mb-8">
         <h1 className="text-2xl font-bold" data-testid="text-page-title">
-          Create New {watchedType === "persona" ? "Agent Persona" : "Prompt"}
+          {isEditMode ? `Edit ${typeLabel}` : `Create New ${typeLabel}`}
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Share your prompt or agent persona with the community
+          {isEditMode ? "Update your content" : "Share your prompt or agent persona with the community"}
         </p>
       </div>
 
@@ -356,6 +395,8 @@ export default function CreatePage() {
               onPublish={handlePublish}
               onSaveDraft={handleSaveDraft}
               isSubmitting={createMutation.isPending}
+              pendingAction={pendingAction}
+              user={user}
             />
           )}
         </form>
@@ -371,7 +412,7 @@ function StepTypeSelection({
   canProceed,
 }: {
   selectedType: string;
-  onSelectType: (type: "prompt" | "persona") => void;
+  onSelectType: (type: "prompt" | "persona" | "rules") => void;
   onNext: () => void;
   canProceed: boolean;
 }) {
@@ -384,7 +425,7 @@ function StepTypeSelection({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card
           className={`cursor-pointer p-6 hover-elevate active-elevate-2 transition-colors ${
             selectedType === "prompt"
@@ -429,7 +470,7 @@ function StepTypeSelection({
             <div>
               <h3 className="font-semibold mb-1">Agent Persona</h3>
               <p className="text-sm text-muted-foreground">
-                A system prompt or persona definition for an AI agent or assistant
+                A system prompt or persona definition for an AI agent (e.g. SOULS.md, CLAUDE.md, AGENT.md)
               </p>
             </div>
             <Badge
@@ -437,6 +478,34 @@ function StepTypeSelection({
               className="bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300 no-default-hover-elevate no-default-active-elevate"
             >
               Agent Persona
+            </Badge>
+          </div>
+        </Card>
+
+        <Card
+          className={`cursor-pointer p-6 hover-elevate active-elevate-2 transition-colors ${
+            selectedType === "rules"
+              ? "ring-2 ring-primary"
+              : ""
+          }`}
+          onClick={() => onSelectType("rules")}
+          data-testid="card-type-rules"
+        >
+          <div className="flex flex-col items-center text-center gap-3">
+            <div className="w-12 h-12 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
+              <BookMarked className="w-6 h-6 text-amber-600 dark:text-amber-400" />
+            </div>
+            <div>
+              <h3 className="font-semibold mb-1">Rules</h3>
+              <p className="text-sm text-muted-foreground">
+                Configuration rules for AI coding agents (e.g. .cursorrules, .clinerules, RULES.md, AGENT.md)
+              </p>
+            </div>
+            <Badge
+              variant="outline"
+              className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300 no-default-hover-elevate no-default-active-elevate"
+            >
+              Rules
             </Badge>
           </div>
         </Card>
@@ -501,10 +570,10 @@ function StepEditor({
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-semibold mb-1">
-          {watchedType === "persona" ? "Agent Persona" : "Prompt"} Details
+          {watchedType === "persona" ? "Agent Persona" : watchedType === "rules" ? "Rules" : "Prompt"} Details
         </h2>
         <p className="text-sm text-muted-foreground">
-          Fill in the details for your {watchedType === "persona" ? "agent persona" : "prompt"}
+          Fill in the details for your {watchedType === "persona" ? "agent persona" : watchedType === "rules" ? "rules" : "prompt"}
         </p>
       </div>
 
@@ -662,6 +731,8 @@ function StepEditor({
                 placeholder={
                   watchedType === "persona"
                     ? "You are an expert...\n\nYour role is to...\n\nRules:\n1. ...\n2. ..."
+                    : watchedType === "rules"
+                    ? "# Project Rules\n\n## Code Style\n- ...\n\n## Conventions\n- ..."
                     : "Write a [type] about [topic]...\n\nInclude:\n- ...\n- ..."
                 }
                 className="font-mono text-sm min-h-[280px] resize-y"
@@ -708,6 +779,8 @@ function StepPreview({
   onPublish,
   onSaveDraft,
   isSubmitting,
+  pendingAction,
+  user,
 }: {
   type: string;
   title: string;
@@ -718,12 +791,26 @@ function StepPreview({
   onPublish: () => void;
   onSaveDraft: () => void;
   isSubmitting: boolean;
+  pendingAction: "draft" | "publish" | null;
+  user: User | null | undefined;
 }) {
-  const typeLabel = type === "persona" ? "Agent Persona" : "Prompt";
+  const typeLabel = type === "persona" ? "Agent Persona" : type === "rules" ? "Rules" : "Prompt";
   const typeColor =
     type === "persona"
       ? "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300"
+      : type === "rules"
+      ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300"
       : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300";
+
+  const authorName = user
+    ? [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email || "Anonymous"
+    : "Anonymous";
+  const authorInitials = user
+    ? ((user.firstName?.[0] || "") + (user.lastName?.[0] || "")).toUpperCase() || "A"
+    : "A";
+
+  const isDraftPending = isSubmitting && pendingAction === "draft";
+  const isPublishPending = isSubmitting && pendingAction === "publish";
 
   return (
     <div className="space-y-6">
@@ -736,17 +823,29 @@ function StepPreview({
 
       <Card className="p-4" data-testid="card-preview">
         <div className="space-y-3">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Badge
-              variant="outline"
-              className={`text-xs ${typeColor} no-default-hover-elevate no-default-active-elevate`}
-              data-testid="badge-preview-type"
-            >
-              {typeLabel}
-            </Badge>
-            <h3 className="text-sm font-semibold" data-testid="text-preview-title">
-              {title || "Untitled"}
-            </h3>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              <Badge
+                variant="outline"
+                className={`text-xs ${typeColor} no-default-hover-elevate no-default-active-elevate`}
+                data-testid="badge-preview-type"
+              >
+                {typeLabel}
+              </Badge>
+              <h3 className="text-sm font-semibold" data-testid="text-preview-title">
+                {title || "Untitled"}
+              </h3>
+            </div>
+            <div className="flex items-center gap-1.5 flex-shrink-0 text-xs text-muted-foreground">
+              <span className="hidden sm:inline">by</span>
+              <Avatar className="w-4 h-4">
+                <AvatarImage src={user?.profileImageUrl || undefined} alt={authorName} />
+                <AvatarFallback className="text-[8px]">{authorInitials}</AvatarFallback>
+              </Avatar>
+              <span className="hidden sm:inline max-w-[100px] truncate" data-testid="text-preview-author">
+                {authorName}
+              </span>
+            </div>
           </div>
 
           {description && (
@@ -824,7 +923,7 @@ function StepPreview({
             disabled={isSubmitting}
             data-testid="button-save-draft"
           >
-            {isSubmitting ? (
+            {isDraftPending ? (
               <Loader2 className="w-4 h-4 mr-1 animate-spin" />
             ) : (
               <Save className="w-4 h-4 mr-1" />
@@ -837,7 +936,7 @@ function StepPreview({
             disabled={isSubmitting}
             data-testid="button-publish"
           >
-            {isSubmitting ? (
+            {isPublishPending ? (
               <Loader2 className="w-4 h-4 mr-1 animate-spin" />
             ) : (
               <Send className="w-4 h-4 mr-1" />

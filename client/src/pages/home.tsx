@@ -18,6 +18,7 @@ const TYPE_OPTIONS = [
   { value: "all", label: "All" },
   { value: "prompt", label: "Prompts" },
   { value: "persona", label: "Agent Personas" },
+  { value: "rules", label: "Rules" },
 ];
 
 const SORT_OPTIONS = [
