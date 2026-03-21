@@ -7,6 +7,7 @@ import {
   integer,
   timestamp,
   index,
+  uniqueIndex,
   jsonb,
   boolean,
 } from "drizzle-orm/pg-core";
@@ -65,7 +66,8 @@ export const stars = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
-    index("idx_stars_user_prompt").on(table.userId, table.promptId),
+    uniqueIndex("uq_stars_user_prompt").on(table.userId, table.promptId),
+    index("idx_stars_prompt").on(table.promptId),
   ]
 );
 
