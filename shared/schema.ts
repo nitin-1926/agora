@@ -10,13 +10,10 @@ import {
   jsonb,
   boolean,
 } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export { sessions, users } from "./models/auth";
-export type { User, UpsertUser } from "./models/auth";
-export { conversations, messages } from "./models/chat";
-export type { Conversation, Message } from "./models/chat";
+export { users, emailVerificationChallenges } from "./models/auth";
+export type { User } from "./models/auth";
 
 export const prompts = pgTable(
   "prompts",
@@ -28,8 +25,15 @@ export const prompts = pgTable(
     slug: varchar("slug", { length: 250 }).notNull(),
     description: text("description").notNull().default(""),
     content: text("content").notNull().default(""),
+    coverImage: text("cover_image"),
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     status: varchar("status", { length: 20 }).notNull().default("draft"),
+    forkedFromId: integer("forked_from_id"),
+    originalCreatorId: varchar("original_creator_id"),
+    forkCount: integer("fork_count").notNull().default(0),
+    qualityScore: integer("quality_score"),
+    qualityScoreRationale: text("quality_score_rationale"),
+    qualityScoredAt: timestamp("quality_scored_at"),
     viewCount: integer("view_count").notNull().default(0),
     copyCount: integer("copy_count").notNull().default(0),
     downloadCount: integer("download_count").notNull().default(0),
@@ -45,6 +49,8 @@ export const prompts = pgTable(
     index("idx_prompts_status").on(table.status),
     index("idx_prompts_type").on(table.type),
     index("idx_prompts_slug").on(table.slug),
+    index("idx_prompts_forked_from").on(table.forkedFromId),
+    index("idx_prompts_quality_score").on(table.qualityScore),
   ]
 );
 
@@ -130,25 +136,6 @@ export const promptRuns = pgTable(
   ]
 );
 
-export const runComparisons = pgTable("run_comparisons", {
-  id: serial("id").primaryKey(),
-  userId: varchar("user_id").notNull(),
-  title: varchar("title", { length: 200 }).notNull().default(""),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-export const comparisonRuns = pgTable(
-  "comparison_runs",
-  {
-    id: serial("id").primaryKey(),
-    comparisonId: integer("comparison_id").notNull().references(() => runComparisons.id, { onDelete: "cascade" }),
-    runId: integer("run_id").notNull().references(() => promptRuns.id, { onDelete: "cascade" }),
-  },
-  (table) => [
-    index("idx_comparison_runs").on(table.comparisonId),
-  ]
-);
-
 export const creditTransactions = pgTable(
   "credit_transactions",
   {
@@ -187,56 +174,12 @@ export const payouts = pgTable(
   ]
 );
 
-export const insertPromptSchema = createInsertSchema(prompts).omit({
-  id: true,
-  viewCount: true,
-  copyCount: true,
-  downloadCount: true,
-  runCount: true,
-  shareCount: true,
-  starCount: true,
-  createdAt: true,
-  updatedAt: true,
-  publishedAt: true,
-});
-
-export const insertCommentSchema = createInsertSchema(comments).omit({
-  id: true,
-  createdAt: true,
-});
-
-export const insertCollectionSchema = createInsertSchema(collections).omit({
-  id: true,
-  createdAt: true,
-});
-
-export const insertPromptRunSchema = createInsertSchema(promptRuns).omit({
-  id: true,
-  output: true,
-  scores: true,
-  tokenCount: true,
-  latencyMs: true,
-  createdAt: true,
-});
-
-export const insertCreditTransactionSchema = createInsertSchema(creditTransactions).omit({
-  id: true,
-  createdAt: true,
-});
-
 export type Prompt = typeof prompts.$inferSelect;
 export type InsertPrompt = z.infer<typeof insertPromptSchema>;
-export type Star = typeof stars.$inferSelect;
 export type Comment = typeof comments.$inferSelect;
 export type InsertComment = z.infer<typeof insertCommentSchema>;
 export type Collection = typeof collections.$inferSelect;
-export type InsertCollection = z.infer<typeof insertCollectionSchema>;
-export type CollectionItem = typeof collectionItems.$inferSelect;
 export type PromptRun = typeof promptRuns.$inferSelect;
 export type InsertPromptRun = z.infer<typeof insertPromptRunSchema>;
-export type RunComparison = typeof runComparisons.$inferSelect;
-export type ComparisonRun = typeof comparisonRuns.$inferSelect;
 export type CreditTransaction = typeof creditTransactions.$inferSelect;
-export type InsertCreditTransaction = z.infer<typeof insertCreditTransactionSchema>;
-export type UserCredit = typeof userCredits.$inferSelect;
 export type Payout = typeof payouts.$inferSelect;

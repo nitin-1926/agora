@@ -39,4 +39,5 @@ export const emailVerificationChallenges = pgTable(
   },
   (table) => [index("idx_email_verification_user").on(table.userId)]
 );
+
 export type User = typeof users.$inferSelect;
