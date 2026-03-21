@@ -89,13 +89,20 @@ export const comments = pgTable(
   ]
 );
 
-export const collections = pgTable("collections", {
-  id: serial("id").primaryKey(),
-  userId: varchar("user_id").notNull(),
-  name: varchar("name", { length: 100 }).notNull(),
-  isDefault: boolean("is_default").notNull().default(false),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+export const collections = pgTable(
+  "collections",
+  {
+    id: serial("id").primaryKey(),
+    userId: varchar("user_id").notNull(),
+    name: varchar("name", { length: 100 }).notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("idx_collections_user").on(table.userId),
+    uniqueIndex("uq_collections_default").on(table.userId).where(sql`${table.isDefault}`),
+  ]
+);
 
 export const collectionItems = pgTable(
   "collection_items",
