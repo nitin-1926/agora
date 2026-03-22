@@ -117,7 +117,7 @@ export const collectionItems = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
-    index("idx_collection_items").on(table.collectionId, table.promptId),
+    uniqueIndex("uq_collection_items").on(table.collectionId, table.promptId),
   ]
 );
 
