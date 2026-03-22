@@ -10,6 +10,7 @@ import {
   uniqueIndex,
   jsonb,
   boolean,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
@@ -180,6 +181,24 @@ export const payouts = pgTable(
   },
   (table) => [
     index("idx_payouts_user").on(table.userId),
+  ]
+);
+
+/** One row per person, prompt, kind of use and calendar month: what the creator pool is shared by. */
+export const engagementEvents = pgTable(
+  "engagement_events",
+  {
+    userId: varchar("user_id").notNull(),
+    promptId: integer("prompt_id")
+      .notNull()
+      .references(() => prompts.id, { onDelete: "cascade" }),
+    event: varchar("event", { length: 20 }).notNull(),
+    month: varchar("month", { length: 7 }).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.promptId, table.event, table.month] }),
+    index("idx_engagement_events_month").on(table.month, table.promptId),
   ]
 );
 
