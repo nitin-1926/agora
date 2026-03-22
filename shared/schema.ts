@@ -202,6 +202,26 @@ export const engagementEvents = pgTable(
   ]
 );
 
+/** Months whose pool has been shared out. The key makes sure each is paid once. */
+export const creatorPools = pgTable("creator_pools", {
+  month: varchar("month", { length: 7 }).primaryKey(),
+  pool: integer("pool").notNull(),
+  settledAt: timestamp("settled_at").defaultNow().notNull(),
+});
+
+/** Visitors' own provider keys, encrypted by `server/user-keys.ts`. */
+export const userApiKeys = pgTable(
+  "user_api_keys",
+  {
+    userId: varchar("user_id").notNull(),
+    provider: varchar("provider", { length: 20 }).notNull(),
+    sealedKey: text("sealed_key").notNull(),
+    lastFour: varchar("last_four", { length: 4 }).notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.provider] })]
+);
+
 export type Prompt = typeof prompts.$inferSelect;
 export type InsertPrompt = z.infer<typeof insertPromptSchema>;
 export type Comment = typeof comments.$inferSelect;
