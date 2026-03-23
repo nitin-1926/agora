@@ -222,10 +222,17 @@ export const userApiKeys = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.provider] })]
 );
 
+/** Fixed-window counters behind `server/rate-limit.ts`. */
+export const rateLimits = pgTable("rate_limits", {
+  key: varchar("key", { length: 200 }).primaryKey(),
+  count: integer("count").notNull(),
+  resetAt: timestamp("reset_at").notNull(),
+});
+
 export type Prompt = typeof prompts.$inferSelect;
-export type InsertPrompt = z.infer<typeof insertPromptSchema>;
+export type InsertPrompt = typeof prompts.$inferInsert;
 export type Comment = typeof comments.$inferSelect;
-export type InsertComment = z.infer<typeof insertCommentSchema>;
+export type InsertComment = typeof comments.$inferInsert;
 export type Collection = typeof collections.$inferSelect;
 export type PromptRun = typeof promptRuns.$inferSelect;
 export type InsertPromptRun = z.infer<typeof insertPromptRunSchema>;
