@@ -12,7 +12,6 @@ import {
   boolean,
   primaryKey,
 } from "drizzle-orm/pg-core";
-import { z } from "zod";
 
 export { users, emailVerificationChallenges } from "./models/auth";
 export type { User } from "./models/auth";
@@ -235,6 +234,6 @@ export type Comment = typeof comments.$inferSelect;
 export type InsertComment = typeof comments.$inferInsert;
 export type Collection = typeof collections.$inferSelect;
 export type PromptRun = typeof promptRuns.$inferSelect;
-export type InsertPromptRun = z.infer<typeof insertPromptRunSchema>;
+export type InsertPromptRun = typeof promptRuns.$inferInsert;
 export type CreditTransaction = typeof creditTransactions.$inferSelect;
 export type Payout = typeof payouts.$inferSelect;

@@ -1,12 +1,24 @@
 import pg from "pg";
-import { drizzle } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "@shared/schema";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error(
-    "DATABASE_URL must be set. Did you forget to provision a database?",
-  );
-}
+type DB = NodePgDatabase<typeof schema> & { $client: pg.Pool };
 
-export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+// Kept on globalThis so dev hot reloads reuse the pool instead of leaking one each time.
+const cache = globalThis as unknown as { agoraDb?: DB };
+
+function connect(): DB {
+  if (cache.agoraDb) return cache.agoraDb;
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) throw new Error("DATABASE_URL must be set");
+  const pool = new pg.Pool({
+    connectionString,
+    max: 10,
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 30_000,
+  });
+  // Hosted Postgres drops idle clients; without a listener that crashes the process.
+  pool.on("error", (err) => console.error("Idle database client error:", err));
+  return (cache.agoraDb = drizzle({ client: pool, schema }));
+}
 export const db = drizzle({ client: pool, schema });
