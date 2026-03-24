@@ -21,4 +21,12 @@ function connect(): DB {
   pool.on("error", (err) => console.error("Idle database client error:", err));
   return (cache.agoraDb = drizzle({ client: pool, schema }));
 }
-export const db = drizzle({ client: pool, schema });
+
+/** Connects on first use, so `next build` doesn't need a database. */
+export const db = new Proxy({} as DB, {
+  get(_target, prop) {
+    const real = connect() as unknown as Record<string | symbol, unknown>;
+    const value = real[prop];
+    return typeof value === "function" ? value.bind(real) : value;
+  },
+});
