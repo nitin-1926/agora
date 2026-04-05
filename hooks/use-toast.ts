@@ -5,6 +5,9 @@ import type {
   ToastProps,
 } from "@/components/ui/toast"
 
+const TOAST_LIMIT = 1
+const TOAST_REMOVE_DELAY = 1000000
+
 type ToasterToast = ToastProps & {
   id: string
   title?: React.ReactNode
@@ -21,9 +24,29 @@ const actionTypes = {
 
 type ActionType = typeof actionTypes
 
+type Action =
+  | {
+      type: ActionType["ADD_TOAST"]
+      toast: ToasterToast
+    }
+  | {
+      type: ActionType["UPDATE_TOAST"]
+      toast: Partial<ToasterToast>
+    }
+  | {
+      type: ActionType["DISMISS_TOAST"]
+      toastId?: ToasterToast["id"]
+    }
+  | {
+      type: ActionType["REMOVE_TOAST"]
+      toastId?: ToasterToast["id"]
+    }
+
 interface State {
   toasts: ToasterToast[]
 }
+
+const toastTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 
 const listeners: Array<(state: State) => void> = []
 
