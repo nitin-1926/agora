@@ -7,3 +7,23 @@ export class ApiError extends Error {
     super(message);
   }
 }
+
+export async function toApiError(res: Response): Promise<ApiError> {
+  const data = await res.json().catch(() => ({}));
+  return new ApiError(res.status, data.message || "Something went wrong. Try again in a moment.", data);
+}
+
+export async function apiRequest<T = unknown>(method: string, url: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: body === undefined ? {} : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "Couldn't reach Agora. Check your connection and try again.");
+  }
+  if (!res.ok) throw await toApiError(res);
+  return res.json();
+}
