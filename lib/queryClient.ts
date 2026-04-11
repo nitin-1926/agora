@@ -1,3 +1,5 @@
+import { type QueryKey } from "@tanstack/react-query";
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -26,4 +28,14 @@ export async function apiRequest<T = unknown>(method: string, url: string, body?
   }
   if (!res.ok) throw await toApiError(res);
   return res.json();
+}
+
+/** Query keys are `[path]` or `[path, params]`. */
+export function keyToUrl([path, params]: QueryKey): string {
+  const query = new URLSearchParams(
+    Object.entries((params as Record<string, string | number | undefined>) ?? {})
+      .filter(([, value]) => value !== undefined && value !== "")
+      .map(([name, value]) => [name, String(value)])
+  ).toString();
+  return query ? `${path}?${query}` : String(path);
 }
