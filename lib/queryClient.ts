@@ -1,4 +1,4 @@
-import { type QueryKey } from "@tanstack/react-query";
+import { QueryClient, type QueryKey } from "@tanstack/react-query";
 
 export class ApiError extends Error {
   constructor(
@@ -38,4 +38,17 @@ export function keyToUrl([path, params]: QueryKey): string {
       .map(([name, value]) => [name, String(value)])
   ).toString();
   return query ? `${path}?${query}` : String(path);
+}
+
+function makeQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        queryFn: ({ queryKey }) => apiRequest("GET", keyToUrl(queryKey)),
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
+        retry: (failures, error) => failures < 1 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
+      },
+    },
+  });
 }
