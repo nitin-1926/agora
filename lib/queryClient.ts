@@ -1,4 +1,4 @@
-import { QueryClient, type QueryKey } from "@tanstack/react-query";
+import { QueryClient, isServer, type QueryKey } from "@tanstack/react-query";
 
 export class ApiError extends Error {
   constructor(
@@ -51,4 +51,12 @@ function makeQueryClient() {
       },
     },
   });
+}
+
+let browserClient: QueryClient | undefined;
+
+/** One client per request on the server, so visitors never share a cache. */
+export function getQueryClient(): QueryClient {
+  if (isServer) return makeQueryClient();
+  return (browserClient ??= makeQueryClient());
 }
