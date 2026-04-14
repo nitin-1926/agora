@@ -24,3 +24,37 @@ export const Select = React.forwardRef<HTMLSelectElement, React.ComponentProps<"
   )
 );
 Select.displayName = "Select";
+
+/** A labelled control. `children` receives the ids to wire label, hint and error to it. */
+export function Field({
+  label,
+  hint,
+  error,
+  aside,
+  children,
+}: {
+  label: string;
+  hint?: React.ReactNode;
+  error?: string | null;
+  aside?: React.ReactNode;
+  children: (props: { id: string; "aria-describedby"?: string; "aria-invalid"?: boolean }) => React.ReactNode;
+}) {
+  const id = React.useId();
+  const note = error || hint;
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-end justify-between gap-2">
+        <label htmlFor={id} className="text-sm font-medium">
+          {label}
+        </label>
+        {aside}
+      </div>
+      {children({ id, "aria-describedby": note ? `${id}-note` : undefined, "aria-invalid": error ? true : undefined })}
+      {note && (
+        <p id={`${id}-note`} className={cn("text-xs", error ? "text-destructive" : "text-muted-foreground")}>
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
