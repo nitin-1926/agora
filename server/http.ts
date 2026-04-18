@@ -14,3 +14,14 @@ export class HttpError extends Error {
     super(message);
   }
 }
+
+/** Runs a handler: `HttpError` becomes its response, anything else is logged and answered with 500. */
+export async function handle(failure: string, fn: () => Promise<Response>): Promise<Response> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof HttpError) return json({ message: err.message, ...err.extra }, err.status);
+    console.error(`${failure}:`, err);
+    return json({ message: failure }, 500);
+  }
+}
