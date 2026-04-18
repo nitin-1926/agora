@@ -1,3 +1,6 @@
+import { getIronSession, type IronSession } from "iron-session";
+import { cookies } from "next/headers";
+
 type SessionData = {
   userId?: string;
   /** Fingerprint of the password in force at login, so changing it signs out every other device. */
@@ -13,4 +16,18 @@ function sessionPassword(): string {
     throw new Error("SESSION_PASSWORD must be set to a random value of at least 32 characters");
   }
   return password;
+}
+
+export async function getIronSessionAgora(): Promise<IronSession<SessionData>> {
+  return getIronSession<SessionData>(await cookies(), {
+    password: sessionPassword(),
+    cookieName: "agora_session",
+    ttl: 60 * 60 * 24 * 7,
+    cookieOptions: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+    },
+  });
 }
