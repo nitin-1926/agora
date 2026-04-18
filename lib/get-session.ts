@@ -1,5 +1,9 @@
+import { createHash } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { getIronSession, type IronSession } from "iron-session";
 import { cookies } from "next/headers";
+import { users } from "@shared/schema";
+import { db } from "@/server/db";
 
 type SessionData = {
   userId?: string;
@@ -30,4 +34,14 @@ export async function getIronSessionAgora(): Promise<IronSession<SessionData>> {
       path: "/",
     },
   });
+}
+
+async function passwordStamp(userId: string): Promise<string | null> {
+  const [user] = await db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, userId));
+  return user ? createHash("sha256").update(user.hash ?? "").digest("base64url").slice(0, 16) : null;
+}
+
+export async function getOptionalUserId(): Promise<string | null> {
+  const { userId, stamp } = await getIronSessionAgora();
+  return userId && stamp && stamp === (await passwordStamp(userId)) ? userId : null;
 }
