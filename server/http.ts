@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getOptionalUserId } from "@/lib/get-session";
 
 export function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status });
@@ -24,4 +25,13 @@ export async function handle(failure: string, fn: () => Promise<Response>): Prom
     console.error(`${failure}:`, err);
     return json({ message: failure }, 500);
   }
+}
+
+/** `handle` for signed-in users only. */
+export function authed(failure: string, fn: (userId: string) => Promise<Response>): Promise<Response> {
+  return handle(failure, async () => {
+    const userId = await getOptionalUserId();
+    if (!userId) throw new HttpError(401, "Log in to continue");
+    return fn(userId);
+  });
 }
