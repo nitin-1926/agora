@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { z } from "zod";
 import { getOptionalUserId } from "@/lib/get-session";
 
 export function json(data: unknown, status = 200) {
@@ -47,4 +48,14 @@ export async function readJson(req: Request): Promise<unknown> {
   } catch {
     return null;
   }
+}
+
+export function parseBody<S extends z.ZodTypeAny>(schema: S, body: unknown): z.output<S> {
+  const parsed = schema.safeParse(body);
+  if (parsed.success) return parsed.data;
+  const issue = parsed.error.issues[0];
+  const field = issue.path.join(".");
+  throw new HttpError(400, field ? `${field}: ${issue.message}` : "Invalid request", {
+    errors: parsed.error.flatten(),
+  });
 }
