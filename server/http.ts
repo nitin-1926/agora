@@ -35,3 +35,16 @@ export function authed(failure: string, fn: (userId: string) => Promise<Response
     return fn(userId);
   });
 }
+
+/**
+ * Parsed body, or null for an empty or malformed one, which every schema rejects as a 400.
+ * Only accepts JSON: a form on another site can post text, but not this content type.
+ */
+export async function readJson(req: Request): Promise<unknown> {
+  if (!req.headers.get("content-type")?.startsWith("application/json")) return null;
+  try {
+    return await req.json();
+  } catch {
+    return null;
+  }
+}
