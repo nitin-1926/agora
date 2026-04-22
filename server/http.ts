@@ -59,3 +59,21 @@ export function parseBody<S extends z.ZodTypeAny>(schema: S, body: unknown): z.o
     errors: parsed.error.flatten(),
   });
 }
+
+/** A positive id that fits the database's integer column. */
+export function requireId(value: string): number {
+  const id = /^\d{1,10}$/.test(value) ? Number(value) : 0;
+  if (id < 1 || id > 2_147_483_647) throw new HttpError(400, "Invalid ID");
+  return id;
+}
+
+export function parsePage(params: URLSearchParams, defaultLimit = 20) {
+  const int = (name: string, fallback: number) => {
+    const n = Number.parseInt(params.get(name) ?? "", 10);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  return {
+    limit: Math.min(Math.max(int("limit", defaultLimit), 1), 50),
+    offset: Math.min(Math.max(int("offset", 0), 0), 100_000),
+  };
+}
