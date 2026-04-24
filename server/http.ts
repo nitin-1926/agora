@@ -77,3 +77,20 @@ export function parsePage(params: URLSearchParams, defaultLimit = 20) {
     offset: Math.min(Math.max(int("offset", 0), 0), 100_000),
   };
 }
+
+export function clientIp(req: Request): string {
+  return req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+}
+
+/** Serves an image stored as a `data:` URL. Anything that isn't a plain raster image is a 404. */
+export function dataUrlImage(dataUrl: string | null | undefined, visibility: "public" | "private") {
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl ?? "");
+  if (!match) throw new HttpError(404, "Not found");
+  return new Response(new Uint8Array(Buffer.from(match[2], "base64")), {
+    headers: {
+      "Content-Type": match[1],
+      "Cache-Control": `${visibility}, max-age=86400`,
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
