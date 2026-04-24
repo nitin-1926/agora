@@ -94,3 +94,40 @@ export function dataUrlImage(dataUrl: string | null | undefined, visibility: "pu
     },
   });
 }
+
+/**
+ * Streams server-sent events. If the reader goes away, `write` becomes a no-op and
+ * `signal` aborts, so `setup` can stop paid work and still save what it has.
+ */
+export function sseStream(
+  setup: (write: (event: unknown) => void, signal: AbortSignal) => Promise<void>
+): Response {
+  const encoder = new TextEncoder();
+  const gone = new AbortController();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const write = (event: unknown) => {
+        if (!gone.signal.aborted) {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+        }
+      };
+      try {
+        await setup(write, gone.signal);
+      } catch (err) {
+        console.error("Stream failed:", err);
+        write({ error: "Something went wrong. Try again in a moment." });
+      }
+      if (!gone.signal.aborted) controller.close();
+    },
+    cancel() {
+      gone.abort();
+    },
+  });
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+    },
+  });
+}
