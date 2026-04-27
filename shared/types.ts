@@ -1,0 +1,11 @@
+/** The only user fields any other visitor may see. */
+export type PublicUser = {
+  id: string;
+  handle: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  bio: string | null;
+  profileImageUrl: string | null;
+  bannerUrl: string | null;
+  createdAt: Date | string | null;
+};
