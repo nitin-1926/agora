@@ -41,6 +41,15 @@ async function passwordStamp(userId: string): Promise<string | null> {
   return user ? createHash("sha256").update(user.hash ?? "").digest("base64url").slice(0, 16) : null;
 }
 
+/** Call after any password change has been saved. */
+export async function signIn(userId: string): Promise<void> {
+  const session = await getIronSessionAgora();
+  session.pending = undefined;
+  session.userId = userId;
+  session.stamp = (await passwordStamp(userId)) ?? undefined;
+  await session.save();
+}
+
 export async function getOptionalUserId(): Promise<string | null> {
   const { userId, stamp } = await getIronSessionAgora();
   return userId && stamp && stamp === (await passwordStamp(userId)) ? userId : null;
