@@ -1,3 +1,4 @@
+import { randomInt } from "crypto";
 import { eq } from "drizzle-orm";
 import { users } from "@shared/schema";
 import { db } from "./db";
@@ -11,5 +12,17 @@ export async function claimHandle(userId: string, handle: string): Promise<boole
   } catch (err) {
     if (isUniqueViolation(err)) return false;
     throw err;
+  }
+}
+
+/** Older accounts have no handle. The email is never used as a source: handles are public. */
+export async function ensureHandle(user: { id: string; handle: string | null; firstName: string | null; lastName: string | null }): Promise<string> {
+  if (user.handle) return user.handle;
+  const name = `${user.firstName ?? ""}${user.lastName ?? ""}`.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 24);
+  const base = name.length >= 3 ? name : "user";
+  for (let attempt = 0; ; attempt++) {
+    const handle = attempt === 0 && base !== "user" ? base : `${base}_${randomInt(10_000, 1_000_000)}`;
+    if (await claimHandle(user.id, handle)) return handle;
+    if (attempt >= 5) throw new Error("Could not find a free handle");
   }
 }
