@@ -9,3 +9,5 @@ export type PublicUser = {
   bannerUrl: string | null;
   createdAt: Date | string | null;
 };
+
+export type SelfUser = PublicUser & { email: string | null };
