@@ -21,6 +21,7 @@ import {
   type PromptRun,
   type User,
 } from "@shared/schema";
+import type { SelfUser } from "@shared/types";
 import { db } from "./db";
 import { type InsertCollection, type CollectionItem } from "@shared/schema";
 
@@ -42,6 +43,13 @@ const authorColumns = {
   firstName: users.firstName,
   lastName: users.lastName,
   profileImageUrl: avatarUrl,
+};
+
+const publicUserColumns = {
+  ...authorColumns,
+  bio: users.bio,
+  bannerUrl: users.bannerUrl,
+  createdAt: users.createdAt,
 };
 
 class Storage {
@@ -215,6 +223,14 @@ class Storage {
 
   async getUserById(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async getSelf(id: string): Promise<SelfUser | undefined> {
+    const [user] = await db
+      .select({ ...publicUserColumns, email: users.email })
+      .from(users)
+      .where(eq(users.id, id));
     return user;
   }
 
