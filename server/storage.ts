@@ -29,6 +29,21 @@ export function isUniqueViolation(err: unknown): boolean {
   return e?.code === "23505" || e?.cause?.code === "23505";
 }
 
+/* ---------- column sets ---------- */
+
+/** Uploaded avatars are stored inline; lists link to them instead of carrying the bytes. */
+const avatarUrl = sql<string | null>`CASE WHEN LEFT(${users.profileImageUrl}, 5) = 'data:'
+  THEN '/api/users/' || ${users.id} || '/avatar?v=' || COALESCE(EXTRACT(EPOCH FROM ${users.updatedAt})::bigint, 0)
+  ELSE ${users.profileImageUrl} END`;
+
+const authorColumns = {
+  id: users.id,
+  handle: users.handle,
+  firstName: users.firstName,
+  lastName: users.lastName,
+  profileImageUrl: avatarUrl,
+};
+
 class Storage {
   async getPromptById(id: number): Promise<Prompt | undefined> {
     const [prompt] = await db.select().from(prompts).where(eq(prompts.id, id));
