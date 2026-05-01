@@ -1,8 +1,20 @@
-import { randomInt } from "crypto";
+import { createHash, randomInt } from "crypto";
 import { eq } from "drizzle-orm";
-import { users } from "@shared/schema";
+import { users, type User } from "@shared/schema";
 import { db } from "./db";
 import { isUniqueViolation } from "./storage";
+
+const CODE_MINUTES = 15;
+const MAX_ATTEMPTS = 8;
+const RESEND_SECONDS = 60;
+
+const normalize = (email: string) => email.trim().toLowerCase();
+const hashCode = (code: string) => createHash("sha256").update(code.trim()).digest("hex");
+
+export async function getUserByEmail(email: string): Promise<User | undefined> {
+  const [row] = await db.select().from(users).where(eq(users.email, normalize(email)));
+  return row;
+}
 
 /** False when someone else has it. */
 export async function claimHandle(userId: string, handle: string): Promise<boolean> {
