@@ -1,7 +1,8 @@
 import { createHash, randomInt } from "crypto";
-import { eq } from "drizzle-orm";
-import { users, type User } from "@shared/schema";
+import { desc, eq } from "drizzle-orm";
+import { emailVerificationChallenges as challenges, users, type User } from "@shared/schema";
 import { db } from "./db";
+import { sendCode } from "./mail";
 import { isUniqueViolation } from "./storage";
 
 const CODE_MINUTES = 15;
@@ -47,5 +48,37 @@ export async function ensureHandle(user: { id: string; handle: string | null; fi
     const handle = attempt === 0 && base !== "user" ? base : `${base}_${randomInt(10_000, 1_000_000)}`;
     if (await claimHandle(user.id, handle)) return handle;
     if (attempt >= 5) throw new Error("Could not find a free handle");
+  }
+}
+
+/**
+ * Emails a one-time code that proves control of the address. The same code confirms a
+ * new account or authorises a password reset. Asking again within a minute sends nothing.
+ */
+export async function issueCode(user: User): Promise<void> {
+  const [latest] = await db
+    .select({ createdAt: challenges.createdAt })
+    .from(challenges)
+    .where(eq(challenges.userId, user.id))
+    .orderBy(desc(challenges.id))
+    .limit(1);
+  if (latest && Date.now() - latest.createdAt.getTime() < RESEND_SECONDS * 1000) return;
+
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const [challenge] = await db
+    .insert(challenges)
+    .values({
+      userId: user.id,
+      codeHash: hashCode(code),
+      expiresAt: new Date(Date.now() + CODE_MINUTES * 60_000),
+      createdAt: new Date(),
+    })
+    .returning({ id: challenges.id });
+  try {
+    await sendCode(user.email!, code, CODE_MINUTES);
+  } catch (err) {
+    // Undelivered: drop it, so the cooldown doesn't block the next try.
+    await db.delete(challenges).where(eq(challenges.id, challenge.id));
+    throw err;
   }
 }
