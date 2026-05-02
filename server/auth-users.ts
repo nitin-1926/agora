@@ -16,6 +16,17 @@ export async function getUserByEmail(email: string): Promise<User | undefined> {
   return row;
 }
 
+/** Null when the email or the handle was taken in the meantime. */
+export async function createUser(email: string, handle: string): Promise<User | null> {
+  try {
+    const [row] = await db.insert(users).values({ email: normalize(email), handle }).returning();
+    return row;
+  } catch (err) {
+    if (isUniqueViolation(err)) return null;
+    throw err;
+  }
+}
+
 /** False when someone else has it. */
 export async function claimHandle(userId: string, handle: string): Promise<boolean> {
   try {
