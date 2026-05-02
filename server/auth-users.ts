@@ -1,5 +1,5 @@
 import { createHash, randomInt } from "crypto";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { emailVerificationChallenges as challenges, users, type User } from "@shared/schema";
 import { db } from "./db";
 import { sendCode } from "./mail";
@@ -81,4 +81,33 @@ export async function issueCode(user: User): Promise<void> {
     await db.delete(challenges).where(eq(challenges.id, challenge.id));
     throw err;
   }
+}
+
+/** Uses up one attempt on the latest code. On a match every code for the user is spent. */
+export async function redeemCode(email: string, code: string): Promise<User | null> {
+  const user = await getUserByEmail(email);
+  if (!user) return null;
+  const [latest] = await db
+    .select({ id: challenges.id })
+    .from(challenges)
+    .where(eq(challenges.userId, user.id))
+    .orderBy(desc(challenges.id))
+    .limit(1);
+  if (!latest) return null;
+  // Claim the attempt before comparing, so parallel guesses can't share one.
+  const [claimed] = await db
+    .update(challenges)
+    .set({ attempts: sql`${challenges.attempts} + 1` })
+    .where(
+      and(
+        eq(challenges.id, latest.id),
+        lt(challenges.attempts, MAX_ATTEMPTS),
+        gt(challenges.expiresAt, new Date())
+      )
+    )
+    .returning({ codeHash: challenges.codeHash });
+  if (claimed?.codeHash !== hashCode(code)) return null;
+  // Only one request can delete the row, so only one can redeem the code.
+  const spent = await db.delete(challenges).where(eq(challenges.userId, user.id)).returning({ id: challenges.id });
+  return spent.some((c) => c.id === latest.id) ? user : null;
 }
