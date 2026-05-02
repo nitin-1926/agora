@@ -111,3 +111,10 @@ export async function redeemCode(email: string, code: string): Promise<User | nu
   const spent = await db.delete(challenges).where(eq(challenges.userId, user.id)).returning({ id: challenges.id });
   return spent.some((c) => c.id === latest.id) ? user : null;
 }
+
+export async function confirmUser(userId: string, passwordHash?: string): Promise<void> {
+  await db
+    .update(users)
+    .set({ emailVerified: true, updatedAt: new Date(), ...(passwordHash && { passwordHash }) })
+    .where(eq(users.id, userId));
+}
