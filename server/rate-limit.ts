@@ -1,6 +1,7 @@
 import { lt, sql } from "drizzle-orm";
 import { rateLimits } from "@shared/schema";
 import { db } from "./db";
+import { HttpError } from "./http";
 
 /**
  * Counts one hit against `key` and says whether it is within `max` per window.
@@ -30,4 +31,8 @@ export async function withinLimit(key: string, max: number, windowSeconds: numbe
     console.error("Rate limiter unavailable:", err);
     return true;
   }
+}
+
+export async function enforceLimit(key: string, max: number, windowSeconds: number, message: string) {
+  if (!(await withinLimit(key, max, windowSeconds))) throw new HttpError(429, message);
 }
