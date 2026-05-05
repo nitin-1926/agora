@@ -68,3 +68,10 @@ export const apiLogin = (req: Request, body: unknown) =>
     await signIn(user.id);
     return json({ ok: true });
   });
+
+export const apiLogout = () =>
+  handle("Failed to log out", async () => {
+    const session = await getIronSessionAgora();
+    session.destroy();
+    return json({ ok: true });
+  });
