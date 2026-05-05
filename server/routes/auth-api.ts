@@ -1,10 +1,12 @@
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { getIronSessionAgora } from "@/lib/get-session";
+import { getIronSessionAgora, signIn } from "@/lib/get-session";
 import { createUser, getUserByEmail, issueCode } from "../auth-users";
 import { HttpError, clientIp, handle, json, parseBody } from "../http";
 import { enforceLimit } from "../rate-limit";
 import { handleSchema } from "./helpers";
+
+const QUARTER_HOUR = 900;
 const HOUR = 3600;
 const SLOW_DOWN = "Too many attempts. Wait a few minutes and try again.";
 
@@ -46,5 +48,23 @@ export const apiRegister = (req: Request, body: unknown) =>
     session.pending = { userId: user.id, passwordHash: await bcrypt.hash(data.password, 10), handle: data.handle };
     await session.save();
     await emailCode(user);
+    return json({ ok: true });
+  });
+
+export const apiLogin = (req: Request, body: unknown) =>
+  handle("Failed to log in", async () => {
+    const data = parseBody(z.object({ email, password: z.string().min(1).max(200) }), body);
+    await enforceLimit(`login:${clientIp(req)}`, 40, QUARTER_HOUR, SLOW_DOWN);
+    await enforceLimit(`login:${clientIp(req)}:${data.email}`, 10, QUARTER_HOUR, SLOW_DOWN);
+    // Not tied to the address, which some hosts let a client fake. Resetting the password still works.
+    await enforceLimit(`login:${data.email}`, 50, QUARTER_HOUR, SLOW_DOWN);
+    const user = await getUserByEmail(data.email);
+    if (user && !user.emailVerified) {
+      throw new HttpError(403, "Confirm your email first", { unverified: true });
+    }
+    if (!user?.passwordHash || !(await bcrypt.compare(data.password, user.passwordHash))) {
+      throw new HttpError(401, "Wrong email or password");
+    }
+    await signIn(user.id);
     return json({ ok: true });
   });
