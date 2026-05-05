@@ -1,6 +1,10 @@
+import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { issueCode } from "../auth-users";
-import { HttpError } from "../http";
+import { getIronSessionAgora } from "@/lib/get-session";
+import { createUser, getUserByEmail, issueCode } from "../auth-users";
+import { HttpError, clientIp, handle, json, parseBody } from "../http";
+import { enforceLimit } from "../rate-limit";
+import { handleSchema } from "./helpers";
 const HOUR = 3600;
 const SLOW_DOWN = "Too many attempts. Wait a few minutes and try again.";
 
@@ -19,3 +23,28 @@ async function emailCode(user: Parameters<typeof issueCode>[0]) {
     throw new HttpError(502, "We couldn't send the email. Try again in a moment.");
   }
 }
+
+/**
+ * The chosen password waits in this browser's encrypted session until the emailed code
+ * is entered. Storing it on the account straight away would let anyone set a password
+ * for an address they don't own and have the real owner confirm it.
+ */
+export const apiRegister = (req: Request, body: unknown) =>
+  handle("Failed to create account", async () => {
+    const data = parseBody(z.object({ email, password, handle: handleSchema }), body);
+    await enforceLimit(`register:${clientIp(req)}`, 10, HOUR, SLOW_DOWN);
+    await enforceLimit(`code:${data.email}`, 6, HOUR, SLOW_DOWN);
+
+    let user = await getUserByEmail(data.email);
+    if (user?.emailVerified) throw new HttpError(409, "This email already has an account. Log in instead.");
+    if (!user) {
+      const created = await createUser(data.email, data.handle);
+      if (!created) throw new HttpError(409, "That handle is taken");
+      user = created;
+    }
+    const session = await getIronSessionAgora();
+    session.pending = { userId: user.id, passwordHash: await bcrypt.hash(data.password, 10), handle: data.handle };
+    await session.save();
+    await emailCode(user);
+    return json({ ok: true });
+  });
