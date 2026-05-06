@@ -52,6 +52,17 @@ export const apiRegister = (req: Request, body: unknown) =>
     return json({ ok: true });
   });
 
+/** Answers the same way whether or not the address has an account. */
+export const apiSendCode = (req: Request, body: unknown) =>
+  handle("Failed to send code", async () => {
+    const data = parseBody(z.object({ email }), body);
+    await enforceLimit(`send:${clientIp(req)}`, 20, HOUR, SLOW_DOWN);
+    await enforceLimit(`code:${data.email}`, 6, HOUR, SLOW_DOWN);
+    const user = await getUserByEmail(data.email);
+    if (user) await emailCode(user);
+    return json({ ok: true });
+  });
+
 export const apiLogin = (req: Request, body: unknown) =>
   handle("Failed to log in", async () => {
     const data = parseBody(z.object({ email, password: z.string().min(1).max(200) }), body);
