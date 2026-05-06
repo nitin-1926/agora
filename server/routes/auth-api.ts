@@ -4,6 +4,7 @@ import { getIronSessionAgora, signIn } from "@/lib/get-session";
 import { createUser, getUserByEmail, issueCode } from "../auth-users";
 import { HttpError, clientIp, handle, json, parseBody } from "../http";
 import { enforceLimit } from "../rate-limit";
+import { getViewer } from "../viewer";
 import { handleSchema } from "./helpers";
 
 const QUARTER_HOUR = 900;
@@ -74,4 +75,11 @@ export const apiLogout = () =>
     const session = await getIronSessionAgora();
     session.destroy();
     return json({ ok: true });
+  });
+
+export const apiAuthUser = () =>
+  handle("Failed to load your account", async () => {
+    const viewer = await getViewer();
+    if (!viewer) throw new HttpError(401, "Log in to continue");
+    return json(viewer);
   });
