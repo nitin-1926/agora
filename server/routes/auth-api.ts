@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { getIronSessionAgora, signIn } from "@/lib/get-session";
-import { createUser, getUserByEmail, issueCode } from "../auth-users";
+import { claimHandle, confirmUser, createUser, getUserByEmail, issueCode, redeemCode } from "../auth-users";
 import { HttpError, clientIp, handle, json, parseBody } from "../http";
 import { enforceLimit } from "../rate-limit";
 import { getViewer } from "../viewer";
@@ -17,6 +17,7 @@ const password = z
   .string()
   .min(8, "Use at least 8 characters")
   .refine((p) => new TextEncoder().encode(p).length <= 72, "Use at most 72 characters");
+const code = z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code");
 
 async function emailCode(user: Parameters<typeof issueCode>[0]) {
   try {
@@ -50,6 +51,22 @@ export const apiRegister = (req: Request, body: unknown) =>
     await session.save();
     await emailCode(user);
     return json({ ok: true });
+  });
+
+export const apiVerifyEmail = (req: Request, body: unknown) =>
+  handle("Failed to verify", async () => {
+    const data = parseBody(z.object({ email, code }), body);
+    await enforceLimit(`verify:${clientIp(req)}`, 40, QUARTER_HOUR, SLOW_DOWN);
+    const user = await redeemCode(data.email, data.code);
+    if (!user) throw new HttpError(400, "That code is wrong or has expired");
+    const { pending } = await getIronSessionAgora();
+    const mine = pending?.userId === user.id;
+    await confirmUser(user.id, mine ? pending.passwordHash : undefined);
+    // An earlier, unconfirmed attempt (maybe by someone else) may have left another handle.
+    if (mine && pending.handle !== user.handle) await claimHandle(user.id, pending.handle);
+    await signIn(user.id);
+    // Confirmed on another device: signed in, but still without a password.
+    return json({ ok: true, needsPassword: !mine && !user.passwordHash });
   });
 
 /** Answers the same way whether or not the address has an account. */
