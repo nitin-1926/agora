@@ -80,6 +80,17 @@ export const apiSendCode = (req: Request, body: unknown) =>
     return json({ ok: true });
   });
 
+export const apiResetPassword = (req: Request, body: unknown) =>
+  handle("Failed to reset password", async () => {
+    const data = parseBody(z.object({ email, code, password }), body);
+    await enforceLimit(`verify:${clientIp(req)}`, 40, QUARTER_HOUR, SLOW_DOWN);
+    const user = await redeemCode(data.email, data.code);
+    if (!user) throw new HttpError(400, "That code is wrong or has expired");
+    await confirmUser(user.id, await bcrypt.hash(data.password, 10));
+    await signIn(user.id);
+    return json({ ok: true });
+  });
+
 export const apiLogin = (req: Request, body: unknown) =>
   handle("Failed to log in", async () => {
     const data = parseBody(z.object({ email, password: z.string().min(1).max(200) }), body);
