@@ -14,3 +14,9 @@ export function useAuth() {
   });
   return { user, isAuthenticated: !!user, isLoading: isPending };
 }
+
+/** Signing in or out loads the page afresh, so nothing cached for the previous person survives. */
+export async function logout() {
+  await apiRequest("POST", "/api/auth/logout");
+  window.location.assign("/");
+}
