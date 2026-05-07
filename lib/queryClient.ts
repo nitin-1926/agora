@@ -60,3 +60,14 @@ export function getQueryClient(): QueryClient {
   if (isServer) return makeQueryClient();
   return (browserClient ??= makeQueryClient());
 }
+
+/** Refetches every query whose path starts with one of these. */
+export function refresh(...prefixes: string[]) {
+  return getQueryClient().invalidateQueries({
+    predicate: ({ queryKey: [path] }) => prefixes.some((prefix) => String(path).startsWith(prefix)),
+  });
+}
+
+/** Everything a changed prompt can show up in. */
+export const refreshPrompts = () =>
+  refresh("/api/prompts", "/api/feed", "/api/tags", "/api/dashboard", "/api/users", "/api/creators", "/api/collections");
