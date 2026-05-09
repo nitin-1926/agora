@@ -11,3 +11,8 @@ export type PublicUser = {
 };
 
 export type SelfUser = PublicUser & { email: string | null };
+
+export type Author = Pick<
+  PublicUser,
+  "id" | "handle" | "firstName" | "lastName" | "profileImageUrl"
+>;
