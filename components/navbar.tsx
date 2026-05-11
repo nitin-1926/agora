@@ -1,0 +1,3 @@
+"use client";
+
+const AUTH_PAGES = ["/login", "/register", "/verify-email", "/reset-password"];
