@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AppShell } from "@/components/app-shell";
+import { Prefetch } from "@/components/prefetch";
+import { Providers } from "@/components/providers";
 import { siteUrl } from "@/lib/site";
+import { getViewer } from "@/server/viewer";
 import "./globals.css";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans" });
@@ -23,3 +27,17 @@ export const viewport: Viewport = {
     { media: "(prefers-color-scheme: dark)", color: "#131516" },
   ],
 };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`}>
+      <body>
+        <Providers>
+          <Prefetch queries={[[["/api/auth/user"], getViewer]]}>
+            <AppShell>{children}</AppShell>
+          </Prefetch>
+        </Providers>
+      </body>
+    </html>
+  );
+}
