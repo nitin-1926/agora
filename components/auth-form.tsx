@@ -50,3 +50,5 @@ export function AuthForm({
     </div>
   );
 }
+
+export const authLink = "font-medium text-foreground underline underline-offset-4";
