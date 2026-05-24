@@ -13,3 +13,11 @@ export function safeReturnTo(target: string | null | undefined): string {
 export function loginHref(returnTo: string): string {
   return returnTo === "/" ? "/login" : `/login?returnTo=${encodeURIComponent(returnTo)}`;
 }
+
+/** A sign-in page's address, carrying the email and where to go afterwards. */
+export function authHref(page: "/login" | "/register" | "/verify-email" | "/reset-password", carry: { email?: string; returnTo?: string }) {
+  const query = new URLSearchParams();
+  if (carry.email) query.set("email", carry.email);
+  if (carry.returnTo && carry.returnTo !== "/") query.set("returnTo", carry.returnTo);
+  return query.size ? `${page}?${query}` : page;
+}
