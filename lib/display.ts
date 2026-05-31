@@ -1,3 +1,4 @@
+import type { Tone } from "@/components/ui/badge";
 import type { Author } from "@shared/types";
 
 export const PROMPT_TYPES = {
@@ -42,3 +43,14 @@ export function timeAgo(date: Date | string | null): string {
   if (minutes < 43_200) return `${Math.floor(minutes / 1440)}d ago`;
   return formatDate(date);
 }
+
+export const scoreTone = (score: number): Tone => (score >= 80 ? "good" : score >= 60 ? "neutral" : "warn");
+
+/** Markdown reduced to the words, for places that show a few plain lines. */
+export const plainText = (markdown: string) =>
+  markdown
+    .replace(/```\w*|[*`#>|]+/g, " ")
+    .replace(/^\s*[-+]\s+/gm, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
