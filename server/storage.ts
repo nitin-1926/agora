@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import {
   collectionItems,
   collections,
@@ -51,6 +51,18 @@ const publicUserColumns = {
   bannerUrl: users.bannerUrl,
   createdAt: users.createdAt,
 };
+
+const coverUrl = sql<string | null>`CASE WHEN LEFT(${prompts.coverImage}, 5) = 'data:'
+  THEN '/api/prompts/' || ${prompts.id} || '/cover?v=' || EXTRACT(EPOCH FROM ${prompts.updatedAt})::bigint
+  END`;
+
+const {
+  content: _content,
+  coverImage: _coverImage,
+  qualityScoreRationale: _rationale,
+  qualityScoredAt: _scoredAt,
+  ...listColumns
+} = getTableColumns(prompts);
 
 class Storage {
   async getPromptById(id: number): Promise<Prompt | undefined> {
