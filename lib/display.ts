@@ -1,9 +1,21 @@
 import type { Author } from "@shared/types";
 
+export const PROMPT_TYPES = {
+  prompt: { label: "Prompt", plural: "Prompts", hint: "A reusable template for any chat model" },
+  persona: { label: "Persona", plural: "Personas", hint: "A system prompt that gives an agent its role" },
+  rules: { label: "Rules", plural: "Rules", hint: "Conventions for a coding agent, like AGENTS.md" },
+} as const;
+
+export type PromptType = keyof typeof PROMPT_TYPES;
+
+export const typeLabel = (type: string) => PROMPT_TYPES[type as PromptType]?.label ?? "Prompt";
+
 type Person = Partial<Author> | null | undefined;
 
 export const displayName = (user: Person) =>
   [user?.firstName, user?.lastName].filter(Boolean).join(" ") || (user?.handle ? `@${user.handle}` : "Unnamed creator");
+
+export const byline = (user: Person) => (user?.handle ? `@${user.handle}` : displayName(user));
 
 export const initials = (user: Person) =>
   `${user?.firstName?.[0] ?? ""}${user?.lastName?.[0] ?? ""}`.toUpperCase() || user?.handle?.[0]?.toUpperCase() || "?";
