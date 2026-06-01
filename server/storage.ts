@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import {
   collectionItems,
   collections,
@@ -21,7 +21,7 @@ import {
   type PromptRun,
   type User,
 } from "@shared/schema";
-import type { SelfUser } from "@shared/types";
+import type { PromptCard, SelfUser } from "@shared/types";
 import { db } from "./db";
 import { type InsertCollection, type CollectionItem } from "@shared/schema";
 
@@ -83,6 +83,42 @@ class Storage {
   async getPromptById(id: number): Promise<Prompt | undefined> {
     const [prompt] = await db.select().from(prompts).where(eq(prompts.id, id));
     return prompt;
+  }
+
+  async listPrompts({ q, type, sort, tag, limit = 20, offset = 0 }: FeedQuery): Promise<PromptCard[]> {
+    const where: SQL[] = [eq(prompts.status, "published")];
+    if (q) {
+      const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+      where.push(
+        or(
+          ilike(prompts.title, like),
+          ilike(prompts.description, like),
+          ilike(prompts.content, like),
+          sql`array_to_string(${prompts.tags}, ' ') ILIKE ${like}`
+        )!
+      );
+    }
+    if (type && type !== "all") where.push(eq(prompts.type, type));
+    if (tag) where.push(sql`${tag} = ANY(${prompts.tags})`);
+
+    const orders: Record<string, SQL> = {
+      newest: sql`${prompts.publishedAt} DESC NULLS LAST`,
+      "top-rated": sql`${prompts.qualityScore} DESC NULLS LAST`,
+      "most-starred": desc(prompts.starCount),
+      "most-used": sql`${prompts.copyCount} + ${prompts.downloadCount} + ${prompts.runCount} DESC`,
+    };
+    // Engagement divided by age, so new work can overtake old favourites.
+    const trending = sql`(${prompts.starCount} * 10 + ${prompts.forkCount} * 10 + ${prompts.runCount} * 5 + ${prompts.copyCount} * 3 + ${prompts.downloadCount} * 3 + ${prompts.viewCount})
+      / POWER(EXTRACT(EPOCH FROM (NOW() AT TIME ZONE 'utc' - COALESCE(${prompts.publishedAt}, ${prompts.createdAt}))) / 86400 + 2, 0.8) DESC`;
+
+    return db
+      .select({ ...cardColumns, author: authorColumns })
+      .from(prompts)
+      .leftJoin(users, eq(users.id, prompts.userId))
+      .where(and(...where))
+      .orderBy(orders[sort ?? ""] ?? trending, desc(prompts.id))
+      .limit(limit)
+      .offset(offset);
   }
 
   async getPromptsByUserId(userId: string, includeDrafts = false): Promise<Prompt[]> {
