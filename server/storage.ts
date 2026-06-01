@@ -64,6 +64,21 @@ const {
   ...listColumns
 } = getTableColumns(prompts);
 
+const cardColumns = {
+  ...listColumns,
+  excerpt: sql<string>`LEFT(${prompts.content}, 320)`,
+  coverUrl,
+};
+
+export type FeedQuery = {
+  q?: string;
+  type?: string;
+  sort?: string;
+  tag?: string;
+  limit?: number;
+  offset?: number;
+};
+
 class Storage {
   async getPromptById(id: number): Promise<Prompt | undefined> {
     const [prompt] = await db.select().from(prompts).where(eq(prompts.id, id));
