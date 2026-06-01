@@ -1,3 +1,5 @@
+import type { Prompt } from "./schema";
+
 /** The only user fields any other visitor may see. */
 export type PublicUser = {
   id: string;
@@ -16,3 +18,13 @@ export type Author = Pick<
   PublicUser,
   "id" | "handle" | "firstName" | "lastName" | "profileImageUrl"
 >;
+
+/** A prompt in a list: no body, no inline image. */
+export type PromptCard = Omit<
+  Prompt,
+  "content" | "coverImage" | "qualityScoreRationale" | "qualityScoredAt"
+> & {
+  excerpt: string;
+  coverUrl: string | null;
+  author: Author | null;
+};
