@@ -1,5 +1,7 @@
-import { handle, json, parsePage } from "../http";
+import { HttpError, handle, json, parsePage } from "../http";
 import { storage } from "../storage";
+
+const notFound = () => new HttpError(404, "Not found");
 
 export const apiFeed = (req: Request) =>
   handle("Failed to load prompts", async () => {

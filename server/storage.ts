@@ -70,6 +70,14 @@ const cardColumns = {
   coverUrl,
 };
 
+/* ---------- visibility ---------- */
+
+/** The one rule for who may read a prompt: anyone if published, else its owner. */
+const readableBy = (viewerId: string | null | undefined) =>
+  viewerId
+    ? or(eq(prompts.status, "published"), eq(prompts.userId, viewerId))!
+    : eq(prompts.status, "published");
+
 export type FeedQuery = {
   q?: string;
   type?: string;
