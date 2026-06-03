@@ -28,3 +28,14 @@ export type PromptCard = Omit<
   coverUrl: string | null;
   author: Author | null;
 };
+
+export type LineageNode = { id: number; title: string; author: Author | null };
+
+export type PromptDetail = Omit<Prompt, "coverImage"> & {
+  coverUrl: string | null;
+  author: Author | null;
+  parent: LineageNode | null;
+  /** Creator of the first prompt in the chain, when that isn't the parent's author. */
+  origin: Author | null;
+  forks: LineageNode[];
+};
