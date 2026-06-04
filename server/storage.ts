@@ -21,7 +21,7 @@ import {
   type PromptRun,
   type User,
 } from "@shared/schema";
-import type { PromptCard, SelfUser } from "@shared/types";
+import type { LineageNode, PromptCard, PromptDetail, SelfUser } from "@shared/types";
 import { db } from "./db";
 import { type InsertCollection, type CollectionItem } from "@shared/schema";
 
@@ -91,6 +91,45 @@ class Storage {
   async getPromptById(id: number): Promise<Prompt | undefined> {
     const [prompt] = await db.select().from(prompts).where(eq(prompts.id, id));
     return prompt;
+  }
+
+  async getPromptDetail(id: number, viewerId?: string | null): Promise<PromptDetail | undefined> {
+    const { coverImage: _omit, ...columns } = getTableColumns(prompts);
+    const [row] = await db
+      .select({ ...columns, coverUrl, author: authorColumns })
+      .from(prompts)
+      .leftJoin(users, eq(users.id, prompts.userId))
+      .where(and(eq(prompts.id, id), readableBy(viewerId)));
+    if (!row) return undefined;
+
+    const node = { id: prompts.id, title: prompts.title, userId: prompts.userId, author: authorColumns };
+    const [parents, forks, origins] = await Promise.all([
+      row.forkedFromId
+        ? db
+            .select(node)
+            .from(prompts)
+            .leftJoin(users, eq(users.id, prompts.userId))
+            .where(and(eq(prompts.id, row.forkedFromId), eq(prompts.status, "published")))
+        : [],
+      db
+        .select(node)
+        .from(prompts)
+        .leftJoin(users, eq(users.id, prompts.userId))
+        .where(and(eq(prompts.forkedFromId, id), eq(prompts.status, "published")))
+        .orderBy(desc(prompts.starCount), desc(prompts.id))
+        .limit(6),
+      row.originalCreatorId
+        ? db.select(authorColumns).from(users).where(eq(users.id, row.originalCreatorId))
+        : [],
+    ]);
+    const toNode = ({ id, title, author }: (typeof forks)[number]): LineageNode => ({ id, title, author });
+    const parent = parents[0];
+    return {
+      ...row,
+      parent: parent ? toNode(parent) : null,
+      origin: origins[0] && origins[0].id !== parent?.userId ? origins[0] : null,
+      forks: forks.map(toNode),
+    };
   }
 
   async listPrompts({ q, type, sort, tag, limit = 20, offset = 0 }: FeedQuery): Promise<PromptCard[]> {
