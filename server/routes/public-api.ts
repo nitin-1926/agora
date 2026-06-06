@@ -1,4 +1,5 @@
-import { HttpError, handle, json, parsePage } from "../http";
+import { getOptionalUserId } from "@/lib/get-session";
+import { HttpError, handle, json, parsePage, requireId } from "../http";
 import { storage } from "../storage";
 
 const notFound = () => new HttpError(404, "Not found");
@@ -16,4 +17,11 @@ export const apiFeed = (req: Request) =>
         ...parsePage(searchParams),
       })
     );
+  });
+
+export const apiPromptGet = (idParam: string) =>
+  handle("Failed to load prompt", async () => {
+    const prompt = await storage.getPromptDetail(requireId(idParam), await getOptionalUserId());
+    if (!prompt) throw notFound();
+    return json(prompt);
   });
