@@ -88,6 +88,8 @@ export type FeedQuery = {
 };
 
 class Storage {
+  /* ---------- prompts ---------- */
+
   async getPromptById(id: number): Promise<Prompt | undefined> {
     const [prompt] = await db.select().from(prompts).where(eq(prompts.id, id));
     return prompt;
