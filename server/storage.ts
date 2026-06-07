@@ -197,8 +197,17 @@ class Storage {
     return updated;
   }
 
-  async deletePrompt(id: number): Promise<void> {
-    await db.delete(prompts).where(eq(prompts.id, id));
+  async deletePrompt(prompt: Prompt): Promise<void> {
+    await db.transaction(async (tx) => {
+      await tx.update(prompts).set({ forkedFromId: null }).where(eq(prompts.forkedFromId, prompt.id));
+      if (prompt.forkedFromId) {
+        await tx
+          .update(prompts)
+          .set({ forkCount: sql`GREATEST(${prompts.forkCount} - 1, 0)` })
+          .where(eq(prompts.id, prompt.forkedFromId));
+      }
+      await tx.delete(prompts).where(eq(prompts.id, prompt.id));
+    });
   }
 
   async trackEngagement(promptId: number, event: string): Promise<void> {
