@@ -95,6 +95,14 @@ class Storage {
     return prompt;
   }
 
+  async getReadablePrompt(id: number, viewerId?: string | null): Promise<Prompt | undefined> {
+    const [prompt] = await db
+      .select()
+      .from(prompts)
+      .where(and(eq(prompts.id, id), readableBy(viewerId)));
+    return prompt;
+  }
+
   async getPromptDetail(id: number, viewerId?: string | null): Promise<PromptDetail | undefined> {
     const { coverImage: _omit, ...columns } = getTableColumns(prompts);
     const [row] = await db
