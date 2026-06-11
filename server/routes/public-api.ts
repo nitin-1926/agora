@@ -1,5 +1,5 @@
 import { getOptionalUserId } from "@/lib/get-session";
-import { HttpError, handle, json, parsePage, requireId } from "../http";
+import { HttpError, dataUrlImage, handle, json, parsePage, requireId } from "../http";
 import { storage } from "../storage";
 
 const notFound = () => new HttpError(404, "Not found");
@@ -24,4 +24,10 @@ export const apiPromptGet = (idParam: string) =>
     const prompt = await storage.getPromptDetail(requireId(idParam), await getOptionalUserId());
     if (!prompt) throw notFound();
     return json(prompt);
+  });
+
+export const apiPromptCover = (idParam: string) =>
+  handle("Failed to load cover", async () => {
+    const prompt = await storage.getReadablePrompt(requireId(idParam), await getOptionalUserId());
+    return dataUrlImage(prompt?.coverImage, prompt?.status === "published" ? "public" : "private");
   });
