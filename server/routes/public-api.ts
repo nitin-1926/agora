@@ -19,6 +19,8 @@ export const apiFeed = (req: Request) =>
     );
   });
 
+export const apiTags = () => handle("Failed to load tags", async () => json(await storage.getTags()));
+
 export const apiPromptGet = (idParam: string) =>
   handle("Failed to load prompt", async () => {
     const prompt = await storage.getPromptDetail(requireId(idParam), await getOptionalUserId());
