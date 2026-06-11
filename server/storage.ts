@@ -419,6 +419,19 @@ class Storage {
     return result as any;
   }
 
+  /** Published tags with how many prompts use each, most used first. */
+  async getTags(limit = 40): Promise<{ tag: string; count: number }[]> {
+    const result = await db.execute<{ tag: string; count: string }>(sql`
+      SELECT tag, COUNT(*) AS count
+      FROM prompts, UNNEST(tags) AS tag
+      WHERE status = 'published'
+      GROUP BY tag
+      ORDER BY count DESC, tag
+      LIMIT ${limit}
+    `);
+    return result.rows.map((r) => ({ tag: r.tag, count: Number(r.count) }));
+  }
+
   async createPromptRun(run: InsertPromptRun): Promise<PromptRun> {
     const [created] = await db.insert(promptRuns).values(run).returning();
     return created;
