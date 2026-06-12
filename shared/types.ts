@@ -39,3 +39,5 @@ export type PromptDetail = Omit<Prompt, "coverImage"> & {
   origin: Author | null;
   forks: LineageNode[];
 };
+
+export type TopCreator = Author & { bio: string | null; totalStars: number; promptCount: number };

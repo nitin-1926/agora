@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, getTableColumns, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import {
   collectionItems,
   collections,
@@ -21,7 +22,7 @@ import {
   type PromptRun,
   type User,
 } from "@shared/schema";
-import type { LineageNode, PromptCard, PromptDetail, SelfUser } from "@shared/types";
+import type { LineageNode, PromptCard, PromptDetail, SelfUser, TopCreator } from "@shared/types";
 import { db } from "./db";
 import { type InsertCollection, type CollectionItem } from "@shared/schema";
 
@@ -69,6 +70,9 @@ const cardColumns = {
   excerpt: sql<string>`LEFT(${prompts.content}, 320)`,
   coverUrl,
 };
+
+const sum = (column: PgColumn) =>
+  sql<number>`COALESCE(SUM(${column}), 0)`.mapWith(Number);
 
 /* ---------- visibility ---------- */
 
@@ -399,24 +403,15 @@ class Storage {
     };
   }
 
-  async getTopCreators(limit = 5): Promise<(User & { totalStars: number })[]> {
-    const result = await db
-      .select({
-        id: users.id,
-        email: users.email,
-        firstName: users.firstName,
-        lastName: users.lastName,
-        profileImageUrl: users.profileImageUrl,
-        createdAt: users.createdAt,
-        updatedAt: users.updatedAt,
-        totalStars: sql<number>`COALESCE(SUM(${prompts.starCount}), 0)`,
-      })
+  async getTopCreators(limit = 5): Promise<TopCreator[]> {
+    const totalStars = sum(prompts.starCount);
+    return db
+      .select({ ...authorColumns, bio: users.bio, totalStars, promptCount: count(prompts.id) })
       .from(users)
       .innerJoin(prompts, and(eq(prompts.userId, users.id), eq(prompts.status, "published")))
       .groupBy(users.id)
-      .orderBy(desc(sql`COALESCE(SUM(${prompts.starCount}), 0)`))
+      .orderBy(desc(totalStars), asc(users.id))
       .limit(limit);
-    return result as any;
   }
 
   /** Published tags with how many prompts use each, most used first. */
