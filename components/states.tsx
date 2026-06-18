@@ -62,3 +62,13 @@ export function Loaded<T>({
     </div>
   );
 }
+
+export function RowsSkeleton({ rows = 4, className = "h-16" }: { rows?: number; className?: string }) {
+  return (
+    <div className="space-y-2">
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} className={cn("w-full", className)} />
+      ))}
+    </div>
+  );
+}
