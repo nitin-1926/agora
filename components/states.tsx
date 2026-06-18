@@ -16,3 +16,13 @@ export function PageTitle({ children, hint, action }: { children: React.ReactNod
     </div>
   );
 }
+
+export function EmptyState({ title, children, action }: { title: string; children?: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="rounded-lg border border-dashed px-6 py-12 text-center">
+      <p className="font-medium">{title}</p>
+      {children && <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">{children}</p>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
