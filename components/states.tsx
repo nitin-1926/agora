@@ -1,4 +1,6 @@
 "use client";
+
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export function Page({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -23,6 +25,18 @@ export function EmptyState({ title, children, action }: { title: string; childre
       <p className="font-medium">{title}</p>
       {children && <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">{children}</p>}
       {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+export function ErrorState({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  return (
+    <div role="alert" className="rounded-lg border px-6 py-10 text-center">
+      <p className="font-medium">This didn&apos;t load</p>
+      <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">{error.message}</p>
+      <Button variant="outline" size="sm" className="mt-4" onClick={onRetry}>
+        Try again
+      </Button>
     </div>
   );
 }
