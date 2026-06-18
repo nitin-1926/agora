@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 export function Page({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -37,6 +38,27 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry: () => vo
       <Button variant="outline" size="sm" className="mt-4" onClick={onRetry}>
         Try again
       </Button>
+    </div>
+  );
+}
+
+type Query<T> = { data: T | undefined; error: Error | null; refetch: () => unknown };
+
+/** A query's loading, failed and ready states, so no screen shows a failure as "nothing here". */
+export function Loaded<T>({
+  query,
+  skeleton = <Skeleton className="h-40 w-full" />,
+  children,
+}: {
+  query: Query<T>;
+  skeleton?: React.ReactNode;
+  children: (data: T) => React.ReactNode;
+}) {
+  if (query.data !== undefined) return <>{children(query.data)}</>;
+  if (query.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
+  return (
+    <div role="status" aria-label="Loading">
+      {skeleton}
     </div>
   );
 }
