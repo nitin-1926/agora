@@ -2,15 +2,36 @@
 
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Check, Plus } from "lucide-react";
+import { Check, FolderPlus, Plus } from "lucide-react";
 import type { Collection } from "@shared/schema";
 import { Loaded, RowsSkeleton } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, refresh } from "@/lib/queryClient";
 
 export type CollectionSummary = Collection & { itemCount: number; hasPrompt: boolean };
+
+export function SaveToCollection({ promptId, compact = false }: { promptId: number; compact?: boolean }) {
+  const { isAuthenticated } = useAuth();
+  const [open, setOpen] = useState(false);
+  if (!isAuthenticated) return null;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button size={compact ? "icon" : "default"} variant={compact ? "ghost" : "outline"} aria-label="Save to a collection">
+          <FolderPlus />
+          {!compact && "Save"}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64 p-2" align="end">
+        <CollectionPicker promptId={promptId} />
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 function CollectionPicker({ promptId }: { promptId: number }) {
   const { toast } = useToast();
