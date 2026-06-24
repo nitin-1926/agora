@@ -1,11 +1,22 @@
 import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import type { PromptDetail } from "@shared/types";
+import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { loginHref } from "@/lib/navigation";
 import { apiRequest } from "@/lib/queryClient";
 
 export function track(promptId: number, event: "view" | "copy" | "download" | "share") {
   apiRequest("POST", `/api/prompts/${promptId}/track`, { event }).catch(() => {});
+}
+
+/** Runs `action` for someone logged in; sends anyone else to log in and back here. */
+export function useLoginGate() {
+  const { isAuthenticated } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  return (action: () => void) => (isAuthenticated ? action() : router.push(loginHref(pathname)));
 }
 
 /** Copies a prompt's full text, fetching it first when only its card is loaded. */
