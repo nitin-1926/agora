@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PromptDetail } from "@shared/types";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { loginHref } from "@/lib/navigation";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, refresh } from "@/lib/queryClient";
 
 export function track(promptId: number, event: "view" | "copy" | "download" | "share") {
   apiRequest("POST", `/api/prompts/${promptId}/track`, { event }).catch(() => {});
@@ -17,6 +17,31 @@ export function useLoginGate() {
   const router = useRouter();
   const pathname = usePathname();
   return (action: () => void) => (isAuthenticated ? action() : router.push(loginHref(pathname)));
+}
+
+export function useStar(prompt: { id: number; starCount: number }) {
+  const { isAuthenticated } = useAuth();
+  const { toast } = useToast();
+  const client = useQueryClient();
+  const gate = useLoginGate();
+  const { data: starredIds = [] } = useQuery<number[]>({ queryKey: ["/api/stars"], enabled: isAuthenticated });
+  const starred = starredIds.includes(prompt.id);
+  // Counts our own click until fresh numbers arrive, so a list doesn't have to reload and reorder.
+  const [own, setOwn] = useState({ base: prompt.starCount, delta: 0 });
+  const delta = own.base === prompt.starCount ? own.delta : 0;
+
+  const mutation = useMutation({
+    mutationFn: () => apiRequest<{ starred: boolean }>("POST", `/api/prompts/${prompt.id}/star`),
+    onSuccess: ({ starred: now }) => {
+      client.setQueryData<number[]>(["/api/stars"], (ids = []) =>
+        now ? [...ids, prompt.id] : ids.filter((id) => id !== prompt.id)
+      );
+      setOwn({ base: prompt.starCount, delta: delta + (now ? 1 : -1) });
+      refresh("/api/collections", "/api/dashboard", "/api/users");
+    },
+    onError: (err) => toast({ description: err.message, variant: "destructive" }),
+  });
+  return { starred, count: prompt.starCount + delta, pending: mutation.isPending, toggle: () => gate(() => mutation.mutate()) };
 }
 
 /** Copies a prompt's full text, fetching it first when only its card is loaded. */
