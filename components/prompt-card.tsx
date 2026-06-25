@@ -7,6 +7,7 @@ import { QualityBadge } from "@/components/quality";
 import { SaveToCollection } from "@/components/save-to-collection";
 import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCopyPrompt, useStar } from "@/hooks/use-prompt-actions";
 import { byline, formatCount, profileHref, typeLabel } from "@/lib/display";
 import type { PromptCard as PromptCardData } from "@shared/types";
@@ -79,6 +80,16 @@ export function PromptGrid({ prompts }: { prompts: PromptCardData[] }) {
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {prompts.map((prompt) => (
         <PromptCard key={prompt.id} prompt={prompt} />
+      ))}
+    </div>
+  );
+}
+
+export function PromptGridSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {Array.from({ length: count }, (_, i) => (
+        <Skeleton key={i} className="h-80 w-full" />
       ))}
     </div>
   );
