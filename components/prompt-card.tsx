@@ -73,3 +73,13 @@ export function PromptCard({ prompt }: { prompt: PromptCardData }) {
     </article>
   );
 }
+
+export function PromptGrid({ prompts }: { prompts: PromptCardData[] }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {prompts.map((prompt) => (
+        <PromptCard key={prompt.id} prompt={prompt} />
+      ))}
+    </div>
+  );
+}
