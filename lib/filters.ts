@@ -24,3 +24,8 @@ export function readFilters(params: Record<string, string | string[] | undefined
     tag,
   };
 }
+
+export function exploreHref(filters: Filters): string {
+  const query = new URLSearchParams(Object.entries(filters).filter((e): e is [string, string] => !!e[1])).toString();
+  return query ? `/explore?${query}` : "/explore";
+}
