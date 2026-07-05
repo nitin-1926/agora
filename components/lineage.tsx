@@ -42,3 +42,18 @@ export function Lineage({ item }: { item: LineageItem }) {
     </>
   );
 }
+
+export function LineageBranches({ items }: { items: LineageItem[] }) {
+  return (
+    <ul>
+      {items.map((fork) => (
+        <li
+          key={fork.id}
+          className="relative pl-7 before:absolute before:left-[5px] before:top-0 before:h-full before:w-px before:bg-primary/60 after:absolute after:left-[5px] after:top-[22px] after:h-px after:w-[23px] after:bg-primary/60 last:before:h-[22px]"
+        >
+          <Lineage item={fork} />
+        </li>
+      ))}
+    </ul>
+  );
+}
