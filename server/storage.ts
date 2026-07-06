@@ -1,4 +1,18 @@
-import { and, asc, count, desc, eq, getTableColumns, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  ilike,
+  inArray,
+  isNull,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import {
   collectionItems,
@@ -180,6 +194,23 @@ class Storage {
       .orderBy(orders[sort ?? ""] ?? trending, desc(prompts.id))
       .limit(limit)
       .offset(offset);
+  }
+
+  /** The most forked original, then its best forks, then theirs. Empty until something is forked. */
+  async getShowcaseLineage(): Promise<PromptCard[]> {
+    const cards = (where: SQL, limit: number) =>
+      db
+        .select({ ...cardColumns, author: authorColumns })
+        .from(prompts)
+        .leftJoin(users, eq(users.id, prompts.userId))
+        .where(and(where, eq(prompts.status, "published")))
+        .orderBy(desc(prompts.forkCount), desc(prompts.starCount), desc(prompts.id))
+        .limit(limit);
+    const [root] = await cards(and(isNull(prompts.forkedFromId), gt(prompts.forkCount, 0))!, 1);
+    if (!root) return [];
+    const forks = await cards(eq(prompts.forkedFromId, root.id), 3);
+    const nested = forks.length ? await cards(inArray(prompts.forkedFromId, forks.map((f) => f.id)), 2) : [];
+    return [root, ...forks, ...nested];
   }
 
   async getPromptsByUserId(userId: string, includeDrafts = false): Promise<Prompt[]> {
