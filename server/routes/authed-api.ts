@@ -8,6 +8,12 @@ async function ownPrompt(idParam: string, userId: string): Promise<Prompt> {
   return prompt;
 }
 
+async function readablePrompt(id: number, userId: string): Promise<Prompt> {
+  const prompt = await storage.getReadablePrompt(id, userId);
+  if (!prompt) throw new HttpError(404, "Not found");
+  return prompt;
+}
+
 export const apiPromptDelete = (idParam: string) =>
   authed("Failed to delete prompt", async (userId) => {
     await storage.deletePrompt(await ownPrompt(idParam, userId));
