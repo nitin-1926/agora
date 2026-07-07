@@ -40,6 +40,8 @@ import type { LineageNode, PromptCard, PromptDetail, SelfUser, TopCreator } from
 import { db } from "./db";
 import { type InsertCollection, type CollectionItem } from "@shared/schema";
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 export function isUniqueViolation(err: unknown): boolean {
   const e = err as { code?: string; cause?: { code?: string } } | null;
   return e?.code === "23505" || e?.cause?.code === "23505";
