@@ -10,4 +10,6 @@ export const ENGAGEMENT_POINTS = {
   view: 1,
 } as const;
 
+export type EngagementEvent = keyof typeof ENGAGEMENT_POINTS;
+
 export const monthOf = (date: Date) => date.toISOString().slice(0, 7);

@@ -9,16 +9,19 @@ import {
   ilike,
   inArray,
   isNull,
+  ne,
   or,
   sql,
   type SQL,
 } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
+import { monthOf, type EngagementEvent } from "@shared/economy";
 import {
   collectionItems,
   collections,
   comments,
   creditTransactions,
+  engagementEvents,
   payouts,
   promptRuns,
   prompts,
@@ -267,6 +270,20 @@ class Storage {
     if (column) {
       await db.update(prompts).set({ [event + "Count"]: sql`${column} + 1` }).where(eq(prompts.id, promptId));
     }
+  }
+
+  /**
+   * Notes that a signed-in person used these prompts this month, which is what creators earn by.
+   * Once per person, prompt and kind; an author's own use and drafts don't count.
+   */
+  async engage(userId: string, promptIds: number[], event: EngagementEvent, tx: Tx | typeof db = db): Promise<void> {
+    if (promptIds.length === 0) return;
+    await tx.execute(sql`
+      INSERT INTO ${engagementEvents} (user_id, prompt_id, event, month)
+      SELECT ${userId}, ${prompts.id}, ${event}, ${monthOf(new Date())} FROM ${prompts}
+      WHERE ${inArray(prompts.id, promptIds)} AND ${eq(prompts.status, "published")} AND ${ne(prompts.userId, userId)}
+      ON CONFLICT DO NOTHING
+    `);
   }
 
   async toggleStar(userId: string, promptId: number): Promise<boolean> {
