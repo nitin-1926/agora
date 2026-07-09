@@ -370,6 +370,22 @@ class Storage {
     }
   }
 
+  /* ---------- collections ---------- */
+
+  private async favouritesIn(tx: Tx | typeof db, userId: string): Promise<Collection> {
+    const mine = and(eq(collections.userId, userId), eq(collections.isDefault, true));
+    const [existing] = await tx.select().from(collections).where(mine).orderBy(asc(collections.id));
+    if (existing) return existing;
+    const [created] = await tx
+      .insert(collections)
+      .values({ userId, name: "Favourites", isDefault: true })
+      .onConflictDoNothing()
+      .returning();
+    if (created) return created;
+    const [raced] = await tx.select().from(collections).where(mine);
+    return raced;
+  }
+
   async getCollectionsByUserId(userId: string): Promise<Collection[]> {
     await this.getOrCreateFavouritesCollection(userId);
     return db.select().from(collections).where(eq(collections.userId, userId)).orderBy(desc(collections.isDefault), desc(collections.createdAt));
