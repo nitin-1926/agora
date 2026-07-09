@@ -286,6 +286,57 @@ class Storage {
     `);
   }
 
+  /* ---------- stars ---------- */
+
+  /**
+   * Stars or unstars prompts and keeps the counter and the Favourites collection
+   * in step. Counters move only by the rows that really changed.
+   */
+  private async setStars(tx: Tx, userId: string, promptIds: number[], starred: boolean) {
+    if (promptIds.length === 0) return;
+    const favourites = await this.favouritesIn(tx, userId);
+    const changed = starred
+      ? await tx
+          .insert(stars)
+          .values(promptIds.map((promptId) => ({ userId, promptId })))
+          .onConflictDoNothing()
+          .returning({ id: stars.promptId })
+      : await tx
+          .delete(stars)
+          .where(and(eq(stars.userId, userId), inArray(stars.promptId, promptIds)))
+          .returning({ id: stars.promptId });
+    const ids = [...new Set(changed.map((c) => c.id))];
+    if (ids.length > 0) {
+      await tx
+        .update(prompts)
+        .set({
+          starCount: starred
+            ? sql`${prompts.starCount} + 1`
+            : sql`GREATEST(${prompts.starCount} - 1, 0)`,
+        })
+        .where(inArray(prompts.id, ids));
+    }
+    if (starred) {
+      await this.engage(userId, ids, "star", tx);
+      await tx
+        .insert(collectionItems)
+        .values(promptIds.map((promptId) => ({ collectionId: favourites.id, promptId })))
+        .onConflictDoNothing();
+    } else {
+      await tx.delete(engagementEvents).where(
+        and(
+          eq(engagementEvents.userId, userId),
+          inArray(engagementEvents.promptId, promptIds),
+          eq(engagementEvents.event, "star"),
+          eq(engagementEvents.month, monthOf(new Date()))
+        )
+      );
+      await tx
+        .delete(collectionItems)
+        .where(and(eq(collectionItems.collectionId, favourites.id), inArray(collectionItems.promptId, promptIds)));
+    }
+  }
+
   async toggleStar(userId: string, promptId: number): Promise<boolean> {
     const [existing] = await db.select().from(stars).where(and(eq(stars.userId, userId), eq(stars.promptId, promptId)));
     if (existing) {
