@@ -338,16 +338,14 @@ class Storage {
   }
 
   async toggleStar(userId: string, promptId: number): Promise<boolean> {
-    const [existing] = await db.select().from(stars).where(and(eq(stars.userId, userId), eq(stars.promptId, promptId)));
-    if (existing) {
-      await db.delete(stars).where(eq(stars.id, existing.id));
-      await db.update(prompts).set({ starCount: sql`${prompts.starCount} - 1` }).where(eq(prompts.id, promptId));
-      return false;
-    } else {
-      await db.insert(stars).values({ userId, promptId });
-      await db.update(prompts).set({ starCount: sql`${prompts.starCount} + 1` }).where(eq(prompts.id, promptId));
-      return true;
-    }
+    return db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ id: stars.id })
+        .from(stars)
+        .where(and(eq(stars.userId, userId), eq(stars.promptId, promptId)));
+      await this.setStars(tx, userId, [promptId], !existing);
+      return !existing;
+    });
   }
 
   async getUserStarredPromptIds(userId: string): Promise<number[]> {
