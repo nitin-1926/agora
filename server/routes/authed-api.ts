@@ -1,6 +1,11 @@
 import type { Prompt } from "@shared/schema";
 import { HttpError, authed, json, requireId } from "../http";
+import { enforceLimit } from "../rate-limit";
 import { storage } from "../storage";
+
+/** Stops one account from flooding the library or pumping a prompt's fork count. */
+const limitWrites = (userId: string, what: string, perHour: number) =>
+  enforceLimit(`${what}:${userId}`, perHour, 3600, "That's a lot at once. Wait a while and try again.");
 
 async function ownPrompt(idParam: string, userId: string): Promise<Prompt> {
   const prompt = await storage.getPromptById(requireId(idParam));
@@ -13,6 +18,8 @@ async function readablePrompt(id: number, userId: string): Promise<Prompt> {
   if (!prompt) throw new HttpError(404, "Not found");
   return prompt;
 }
+
+const withoutCover = ({ coverImage: _omit, ...prompt }: Prompt) => prompt;
 
 export const apiPromptDelete = (idParam: string) =>
   authed("Failed to delete prompt", async (userId) => {
