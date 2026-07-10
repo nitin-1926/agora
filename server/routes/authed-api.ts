@@ -19,3 +19,9 @@ export const apiPromptDelete = (idParam: string) =>
     await storage.deletePrompt(await ownPrompt(idParam, userId));
     return json({ ok: true });
   });
+
+export const apiPromptStar = (idParam: string) =>
+  authed("Failed to star prompt", async (userId) => {
+    const prompt = await readablePrompt(requireId(idParam), userId);
+    return json({ starred: await storage.toggleStar(userId, prompt.id) });
+  });
