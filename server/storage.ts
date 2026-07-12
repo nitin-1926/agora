@@ -45,6 +45,16 @@ import { type InsertCollection, type CollectionItem } from "@shared/schema";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+export function slugify(s: string): string {
+  return (
+    s
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60) || "untitled"
+  );
+}
+
 export function isUniqueViolation(err: unknown): boolean {
   const e = err as { code?: string; cause?: { code?: string } } | null;
   return e?.code === "23505" || e?.cause?.code === "23505";
