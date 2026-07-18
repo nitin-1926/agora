@@ -268,6 +268,33 @@ class Storage {
     });
   }
 
+  async forkPrompt(userId: string, source: Prompt): Promise<Prompt> {
+    return db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(prompts)
+        .values({
+          userId,
+          type: source.type,
+          title: source.title,
+          slug: `${slugify(source.title)}-fork-${Date.now().toString(36)}`,
+          description: source.description,
+          content: source.content,
+          coverImage: source.coverImage,
+          tags: source.tags,
+          status: "draft",
+          forkedFromId: source.id,
+          originalCreatorId: source.originalCreatorId || source.userId,
+        })
+        .returning();
+      await tx
+        .update(prompts)
+        .set({ forkCount: sql`${prompts.forkCount} + 1` })
+        .where(eq(prompts.id, source.id));
+      await this.engage(userId, [source.id], "fork", tx);
+      return created;
+    });
+  }
+
   async trackEngagement(promptId: number, event: string): Promise<void> {
     const columnMap: Record<string, any> = {
       view: prompts.viewCount,
