@@ -27,6 +27,14 @@ export const apiPromptDelete = (idParam: string) =>
     return json({ ok: true });
   });
 
+export const apiPromptFork = (idParam: string) =>
+  authed("Failed to fork prompt", async (userId) => {
+    const source = await readablePrompt(requireId(idParam), userId);
+    if (source.userId === userId) throw new HttpError(400, "This prompt is already yours");
+    await limitWrites(userId, "fork", 20);
+    return json(withoutCover(await storage.forkPrompt(userId, source)), 201);
+  });
+
 export const apiPromptStar = (idParam: string) =>
   authed("Failed to star prompt", async (userId) => {
     const prompt = await readablePrompt(requireId(idParam), userId);
