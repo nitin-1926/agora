@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getOptionalUserId } from "@/lib/get-session";
-import { HttpError, dataUrlImage, handle, json, parsePage, requireId } from "../http";
+import { HttpError, clientIp, dataUrlImage, handle, json, parseBody, parsePage, requireId } from "../http";
+import { withinLimit } from "../rate-limit";
 import { storage } from "../storage";
 
 const notFound = () => new HttpError(404, "Not found");
@@ -39,3 +40,19 @@ export const apiPromptCover = (idParam: string) =>
   });
 
 const trackSchema = z.object({ event: z.enum(["view", "copy", "download", "share"]) });
+
+/**
+ * Counts each event once per visitor and prompt per hour, so refreshing doesn't move the ranking.
+ * What creators earn by is kept apart and needs a signed-in person.
+ */
+export const apiPromptTrack = (req: Request, idParam: string, body: unknown) =>
+  handle("Failed to record event", async () => {
+    const id = requireId(idParam);
+    const { event } = parseBody(trackSchema, body);
+    if (await withinLimit(`track:${clientIp(req)}:${id}:${event}`, 1, 3600)) {
+      await storage.trackEngagement(id, event);
+    }
+    const userId = await getOptionalUserId();
+    if (userId) await storage.engage(userId, [id], event);
+    return json({ ok: true });
+  });
