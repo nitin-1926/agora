@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { getOptionalUserId } from "@/lib/get-session";
 import { HttpError, dataUrlImage, handle, json, parsePage, requireId } from "../http";
 import { storage } from "../storage";
@@ -36,3 +37,5 @@ export const apiPromptCover = (idParam: string) =>
     const prompt = await storage.getReadablePrompt(requireId(idParam), await getOptionalUserId());
     return dataUrlImage(prompt?.coverImage, prompt?.status === "published" ? "public" : "private");
   });
+
+const trackSchema = z.object({ event: z.enum(["view", "copy", "download", "share"]) });

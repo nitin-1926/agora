@@ -295,18 +295,15 @@ class Storage {
     });
   }
 
-  async trackEngagement(promptId: number, event: string): Promise<void> {
-    const columnMap: Record<string, any> = {
-      view: prompts.viewCount,
-      copy: prompts.copyCount,
-      download: prompts.downloadCount,
-      run: prompts.runCount,
-      share: prompts.shareCount,
-    };
-    const column = columnMap[event];
-    if (column) {
-      await db.update(prompts).set({ [event + "Count"]: sql`${column} + 1` }).where(eq(prompts.id, promptId));
-    }
+  async trackEngagement(
+    promptId: number,
+    event: "view" | "copy" | "download" | "run" | "share"
+  ): Promise<void> {
+    const key = `${event}Count` as const;
+    await db
+      .update(prompts)
+      .set({ [key]: sql`${prompts[key]} + 1` })
+      .where(and(eq(prompts.id, promptId), eq(prompts.status, "published")));
   }
 
   /**
