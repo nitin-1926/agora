@@ -40,3 +40,6 @@ export const apiPromptStar = (idParam: string) =>
     const prompt = await readablePrompt(requireId(idParam), userId);
     return json({ starred: await storage.toggleStar(userId, prompt.id) });
   });
+
+export const apiStars = () =>
+  authed("Failed to load stars", async (userId) => json(await storage.getUserStarredPromptIds(userId)));
