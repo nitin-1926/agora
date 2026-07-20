@@ -383,8 +383,8 @@ class Storage {
   }
 
   async getUserStarredPromptIds(userId: string): Promise<number[]> {
-    const result = await db.select({ promptId: stars.promptId }).from(stars).where(eq(stars.userId, userId));
-    return result.map((r) => r.promptId);
+    const rows = await db.select({ id: stars.promptId }).from(stars).where(eq(stars.userId, userId));
+    return rows.map((r) => r.id);
   }
 
   async getCommentsByPromptId(promptId: number): Promise<(Comment & { user?: User })[]> {
