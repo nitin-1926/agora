@@ -1,4 +1,4 @@
-import type { Prompt } from "./schema";
+import type { Comment, Prompt } from "./schema";
 
 /** The only user fields any other visitor may see. */
 export type PublicUser = {
@@ -38,6 +38,12 @@ export type PromptDetail = Omit<Prompt, "coverImage"> & {
   /** Creator of the first prompt in the chain, when that isn't the parent's author. */
   origin: Author | null;
   forks: LineageNode[];
+};
+
+export type CommentWithUser = Omit<Comment, "content" | "userId"> & {
+  content: string | null;
+  userId: string | null;
+  user: Author | null;
 };
 
 export type TopCreator = Author & { bio: string | null; totalStars: number; promptCount: number };
