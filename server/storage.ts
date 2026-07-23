@@ -39,7 +39,14 @@ import {
   type PromptRun,
   type User,
 } from "@shared/schema";
-import type { LineageNode, PromptCard, PromptDetail, SelfUser, TopCreator } from "@shared/types";
+import type {
+  CommentWithUser,
+  LineageNode,
+  PromptCard,
+  PromptDetail,
+  SelfUser,
+  TopCreator,
+} from "@shared/types";
 import { db } from "./db";
 import { type InsertCollection, type CollectionItem } from "@shared/schema";
 
@@ -387,47 +394,17 @@ class Storage {
     return rows.map((r) => r.id);
   }
 
-  async getCommentsByPromptId(promptId: number): Promise<(Comment & { user?: User })[]> {
-    const result = await db
-      .select({
-        id: comments.id,
-        userId: comments.userId,
-        promptId: comments.promptId,
-        parentId: comments.parentId,
-        content: comments.content,
-        isDeleted: comments.isDeleted,
-        createdAt: comments.createdAt,
-        userName: users.firstName,
-        userLastName: users.lastName,
-        userImage: users.profileImageUrl,
-      })
+  /* ---------- comments ---------- */
+
+  async getCommentsByPromptId(promptId: number): Promise<CommentWithUser[]> {
+    const rows = await db
+      .select({ ...getTableColumns(comments), user: authorColumns })
       .from(comments)
       .leftJoin(users, eq(comments.userId, users.id))
       .where(eq(comments.promptId, promptId))
-      .orderBy(asc(comments.createdAt));
-
-    return result.map((r) => ({
-      id: r.id,
-      userId: r.userId,
-      promptId: r.promptId,
-      parentId: r.parentId,
-      content: r.isDeleted ? null : r.content,
-      isDeleted: r.isDeleted,
-      createdAt: r.createdAt,
-      user: r.isDeleted
-        ? undefined
-        : r.userName
-          ? {
-              id: r.userId,
-              email: null,
-              firstName: r.userName,
-              lastName: r.userLastName,
-              profileImageUrl: r.userImage,
-              createdAt: null,
-              updatedAt: null,
-            }
-          : undefined,
-    })) as any;
+      .orderBy(asc(comments.createdAt), asc(comments.id))
+      .limit(200); // ponytail: the oldest 200, add paging if a thread ever gets there
+    return rows.map((r) => (r.isDeleted ? { ...r, content: null, user: null, userId: null } : r));
   }
 
   async getCommentById(id: number): Promise<Comment | undefined> {
