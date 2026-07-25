@@ -414,6 +414,7 @@ class Storage {
 
   async createComment(comment: InsertComment): Promise<Comment> {
     const [created] = await db.insert(comments).values(comment).returning();
+    await this.engage(comment.userId, [comment.promptId], "comment");
     return created;
   }
 
