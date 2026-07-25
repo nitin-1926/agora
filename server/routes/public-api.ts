@@ -56,3 +56,10 @@ export const apiPromptTrack = (req: Request, idParam: string, body: unknown) =>
     if (userId) await storage.engage(userId, [id], event);
     return json({ ok: true });
   });
+
+export const apiCommentsList = (idParam: string) =>
+  handle("Failed to load comments", async () => {
+    const id = requireId(idParam);
+    if (!(await storage.getReadablePrompt(id, await getOptionalUserId()))) throw notFound();
+    return json(await storage.getCommentsByPromptId(id));
+  });
