@@ -5,3 +5,8 @@ export const handleSchema = z
   .trim()
   .toLowerCase()
   .regex(/^[a-z0-9_]{3,40}$/, "Use 3-40 lowercase letters, digits or underscores");
+
+export const commentSchema = z.object({
+  content: z.string().trim().min(1, "Write something first").max(2000),
+  parentId: z.number().int().positive().nullish(),
+});
