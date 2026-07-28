@@ -1,7 +1,8 @@
 import type { Prompt } from "@shared/schema";
-import { HttpError, authed, json, requireId } from "../http";
+import { HttpError, authed, json, parseBody, requireId } from "../http";
 import { enforceLimit } from "../rate-limit";
 import { storage } from "../storage";
+import { commentSchema } from "./helpers";
 
 /** Stops one account from flooding the library or pumping a prompt's fork count. */
 const limitWrites = (userId: string, what: string, perHour: number) =>
@@ -43,3 +44,25 @@ export const apiPromptStar = (idParam: string) =>
 
 export const apiStars = () =>
   authed("Failed to load stars", async (userId) => json(await storage.getUserStarredPromptIds(userId)));
+
+/* ---------- comments ---------- */
+
+export const apiCommentCreate = (idParam: string, body: unknown) =>
+  authed("Failed to post comment", async (userId) => {
+    const prompt = await readablePrompt(requireId(idParam), userId);
+    const { content, parentId } = parseBody(commentSchema, body);
+    if (parentId) {
+      const parent = await storage.getCommentById(parentId);
+      if (parent?.promptId !== prompt.id || parent.parentId || parent.isDeleted) {
+        throw new HttpError(400, "That comment can't be replied to");
+      }
+    }
+    await limitWrites(userId, "comment", 30);
+    const comment = await storage.createComment({
+      userId,
+      promptId: prompt.id,
+      content,
+      parentId: parentId ?? null,
+    });
+    return json(comment, 201);
+  });
