@@ -418,17 +418,15 @@ class Storage {
     return created;
   }
 
+  /** Comments with replies keep their row so the thread still hangs together. */
   async deleteComment(id: number): Promise<void> {
-    const replies = await db
+    const [reply] = await db
       .select({ id: comments.id })
       .from(comments)
-      .where(eq(comments.parentId, id));
-
-    if (replies.length > 0) {
-      await db.update(comments).set({ isDeleted: true }).where(eq(comments.id, id));
-    } else {
-      await db.delete(comments).where(eq(comments.id, id));
-    }
+      .where(eq(comments.parentId, id))
+      .limit(1);
+    if (reply) await db.update(comments).set({ isDeleted: true }).where(eq(comments.id, id));
+    else await db.delete(comments).where(eq(comments.id, id));
   }
 
   /* ---------- collections ---------- */
