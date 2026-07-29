@@ -66,3 +66,16 @@ export const apiCommentCreate = (idParam: string, body: unknown) =>
     });
     return json(comment, 201);
   });
+
+/** Allowed for the comment's author and for the owner of the prompt it is on. */
+export const apiCommentDelete = (idParam: string) =>
+  authed("Failed to delete comment", async (userId) => {
+    const comment = await storage.getCommentById(requireId(idParam));
+    if (!comment) throw new HttpError(404, "Comment not found");
+    if (comment.userId !== userId) {
+      const prompt = await storage.getPromptById(comment.promptId);
+      if (prompt?.userId !== userId) throw new HttpError(403, "You can't delete this comment");
+    }
+    await storage.deleteComment(comment.id);
+    return json({ ok: true });
+  });
