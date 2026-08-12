@@ -445,9 +445,22 @@ class Storage {
     return raced;
   }
 
-  async getCollectionsByUserId(userId: string): Promise<Collection[]> {
-    await this.getOrCreateFavouritesCollection(userId);
-    return db.select().from(collections).where(eq(collections.userId, userId)).orderBy(desc(collections.isDefault), desc(collections.createdAt));
+  async getCollectionsByUserId(
+    userId: string,
+    promptId?: number
+  ): Promise<(Collection & { itemCount: number; hasPrompt: boolean })[]> {
+    await this.favouritesIn(db, userId);
+    return db
+      .select({
+        ...getTableColumns(collections),
+        itemCount: count(collectionItems.id),
+        hasPrompt: sql<boolean>`COALESCE(BOOL_OR(${collectionItems.promptId} = ${promptId ?? -1}), FALSE)`,
+      })
+      .from(collections)
+      .leftJoin(collectionItems, eq(collectionItems.collectionId, collections.id))
+      .where(eq(collections.userId, userId))
+      .groupBy(collections.id)
+      .orderBy(desc(collections.isDefault), desc(collections.createdAt), desc(collections.id));
   }
 
   async getCollectionById(id: number): Promise<Collection | undefined> {
