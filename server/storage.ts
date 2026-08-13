@@ -48,7 +48,7 @@ import type {
   TopCreator,
 } from "@shared/types";
 import { db } from "./db";
-import { type InsertCollection, type CollectionItem } from "@shared/schema";
+import { type CollectionItem } from "@shared/schema";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -468,8 +468,8 @@ class Storage {
     return collection;
   }
 
-  async createCollection(collection: InsertCollection): Promise<Collection> {
-    const [created] = await db.insert(collections).values(collection).returning();
+  async createCollection(userId: string, name: string): Promise<Collection> {
+    const [created] = await db.insert(collections).values({ userId, name }).returning();
     return created;
   }
 
