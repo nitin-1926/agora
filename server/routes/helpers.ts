@@ -10,3 +10,7 @@ export const commentSchema = z.object({
   content: z.string().trim().min(1, "Write something first").max(2000),
   parentId: z.number().int().positive().nullish(),
 });
+
+export const collectionNameSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(100),
+});

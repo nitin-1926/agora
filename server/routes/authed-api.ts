@@ -2,7 +2,7 @@ import type { Prompt } from "@shared/schema";
 import { HttpError, authed, json, parseBody, requireId } from "../http";
 import { enforceLimit } from "../rate-limit";
 import { storage } from "../storage";
-import { commentSchema } from "./helpers";
+import { collectionNameSchema, commentSchema } from "./helpers";
 
 /** Stops one account from flooding the library or pumping a prompt's fork count. */
 const limitWrites = (userId: string, what: string, perHour: number) =>
@@ -87,4 +87,11 @@ export const apiCollectionsList = (req: Request) =>
   authed("Failed to load collections", async (userId) => {
     const promptId = new URL(req.url).searchParams.get("promptId");
     return json(await storage.getCollectionsByUserId(userId, promptId ? requireId(promptId) : undefined));
+  });
+
+export const apiCollectionsCreate = (body: unknown) =>
+  authed("Failed to create collection", async (userId) => {
+    const { name } = parseBody(collectionNameSchema, body);
+    await limitWrites(userId, "collection", 40);
+    return json(await storage.createCollection(userId, name), 201);
   });
