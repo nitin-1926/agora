@@ -79,3 +79,12 @@ export const apiCommentDelete = (idParam: string) =>
     await storage.deleteComment(comment.id);
     return json({ ok: true });
   });
+
+/* ---------- collections ---------- */
+
+/** With `?promptId=`, each collection also says whether it holds that prompt. */
+export const apiCollectionsList = (req: Request) =>
+  authed("Failed to load collections", async (userId) => {
+    const promptId = new URL(req.url).searchParams.get("promptId");
+    return json(await storage.getCollectionsByUserId(userId, promptId ? requireId(promptId) : undefined));
+  });
