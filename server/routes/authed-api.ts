@@ -1,4 +1,4 @@
-import type { Prompt } from "@shared/schema";
+import type { Collection, Prompt } from "@shared/schema";
 import { HttpError, authed, json, parseBody, requireId } from "../http";
 import { enforceLimit } from "../rate-limit";
 import { storage } from "../storage";
@@ -18,6 +18,12 @@ async function readablePrompt(id: number, userId: string): Promise<Prompt> {
   const prompt = await storage.getReadablePrompt(id, userId);
   if (!prompt) throw new HttpError(404, "Not found");
   return prompt;
+}
+
+async function ownCollection(idParam: string, userId: string): Promise<Collection> {
+  const collection = await storage.getCollectionById(requireId(idParam));
+  if (collection?.userId !== userId) throw new HttpError(404, "Collection not found");
+  return collection;
 }
 
 const withoutCover = ({ coverImage: _omit, ...prompt }: Prompt) => prompt;
