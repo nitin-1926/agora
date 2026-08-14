@@ -473,7 +473,7 @@ class Storage {
     return created;
   }
 
-  async updateCollectionName(id: number, name: string): Promise<Collection | undefined> {
+  async updateCollectionName(id: number, name: string): Promise<Collection> {
     const [updated] = await db.update(collections).set({ name }).where(eq(collections.id, id)).returning();
     return updated;
   }
