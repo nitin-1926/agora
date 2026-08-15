@@ -479,7 +479,6 @@ class Storage {
   }
 
   async deleteCollection(id: number): Promise<void> {
-    await db.delete(collectionItems).where(eq(collectionItems.collectionId, id));
     await db.delete(collections).where(eq(collections.id, id));
   }
 

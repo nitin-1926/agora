@@ -109,3 +109,11 @@ export const apiCollectionsPatch = (idParam: string, body: unknown) =>
     const { name } = parseBody(collectionNameSchema, body);
     return json(await storage.updateCollectionName(collection.id, name));
   });
+
+export const apiCollectionsDelete = (idParam: string) =>
+  authed("Failed to delete collection", async (userId) => {
+    const collection = await ownCollection(idParam, userId);
+    if (collection.isDefault) throw new HttpError(400, "Favourites can't be deleted");
+    await storage.deleteCollection(collection.id);
+    return json({ ok: true });
+  });
