@@ -491,6 +491,16 @@ class Storage {
     await db.delete(collectionItems).where(and(eq(collectionItems.collectionId, collectionId), eq(collectionItems.promptId, promptId)));
   }
 
+  async getCollectionCards(collectionId: number, viewerId: string): Promise<PromptCard[]> {
+    return db
+      .select({ ...cardColumns, author: authorColumns })
+      .from(collectionItems)
+      .innerJoin(prompts, eq(prompts.id, collectionItems.promptId))
+      .leftJoin(users, eq(users.id, prompts.userId))
+      .where(and(eq(collectionItems.collectionId, collectionId), readableBy(viewerId)))
+      .orderBy(desc(collectionItems.id));
+  }
+
   async getUserById(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
