@@ -101,3 +101,11 @@ export const apiCollectionsCreate = (body: unknown) =>
     await limitWrites(userId, "collection", 40);
     return json(await storage.createCollection(userId, name), 201);
   });
+
+export const apiCollectionsPatch = (idParam: string, body: unknown) =>
+  authed("Failed to rename collection", async (userId) => {
+    const collection = await ownCollection(idParam, userId);
+    if (collection.isDefault) throw new HttpError(400, "Favourites can't be renamed");
+    const { name } = parseBody(collectionNameSchema, body);
+    return json(await storage.updateCollectionName(collection.id, name));
+  });
