@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Collection, Prompt } from "@shared/schema";
 import { HttpError, authed, json, parseBody, requireId } from "../http";
 import { enforceLimit } from "../rate-limit";
@@ -122,4 +123,13 @@ export const apiCollectionItemsGet = (idParam: string) =>
   authed("Failed to load collection", async (userId) => {
     const collection = await ownCollection(idParam, userId);
     return json(await storage.getCollectionCards(collection.id, userId));
+  });
+
+export const apiCollectionItemsPost = (idParam: string, body: unknown) =>
+  authed("Failed to save to collection", async (userId) => {
+    const collection = await ownCollection(idParam, userId);
+    const { promptId } = parseBody(z.object({ promptId: z.number().int().positive() }), body);
+    const prompt = await readablePrompt(promptId, userId);
+    await storage.addToCollection(collection.id, prompt.id);
+    return json({ ok: true }, 201);
   });

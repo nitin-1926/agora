@@ -48,7 +48,6 @@ import type {
   TopCreator,
 } from "@shared/types";
 import { db } from "./db";
-import { type CollectionItem } from "@shared/schema";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -482,9 +481,8 @@ class Storage {
     await db.delete(collections).where(eq(collections.id, id));
   }
 
-  async addToCollection(collectionId: number, promptId: number): Promise<CollectionItem> {
-    const [item] = await db.insert(collectionItems).values({ collectionId, promptId }).returning();
-    return item;
+  async addToCollection(collectionId: number, promptId: number): Promise<void> {
+    await db.insert(collectionItems).values({ collectionId, promptId }).onConflictDoNothing();
   }
 
   async removeFromCollection(collectionId: number, promptId: number): Promise<void> {
