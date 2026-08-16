@@ -117,3 +117,9 @@ export const apiCollectionsDelete = (idParam: string) =>
     await storage.deleteCollection(collection.id);
     return json({ ok: true });
   });
+
+export const apiCollectionItemsGet = (idParam: string) =>
+  authed("Failed to load collection", async (userId) => {
+    const collection = await ownCollection(idParam, userId);
+    return json(await storage.getCollectionCards(collection.id, userId));
+  });
