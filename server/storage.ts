@@ -486,7 +486,9 @@ class Storage {
   }
 
   async removeFromCollection(collectionId: number, promptId: number): Promise<void> {
-    await db.delete(collectionItems).where(and(eq(collectionItems.collectionId, collectionId), eq(collectionItems.promptId, promptId)));
+    await db
+      .delete(collectionItems)
+      .where(and(eq(collectionItems.collectionId, collectionId), eq(collectionItems.promptId, promptId)));
   }
 
   async getCollectionCards(collectionId: number, viewerId: string): Promise<PromptCard[]> {
