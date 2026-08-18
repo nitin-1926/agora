@@ -133,3 +133,10 @@ export const apiCollectionItemsPost = (idParam: string, body: unknown) =>
     await storage.addToCollection(collection.id, prompt.id);
     return json({ ok: true }, 201);
   });
+
+export const apiCollectionItemDelete = (idParam: string, promptIdParam: string) =>
+  authed("Failed to remove from collection", async (userId) => {
+    const collection = await ownCollection(idParam, userId);
+    await storage.removeFromCollection(collection.id, requireId(promptIdParam));
+    return json({ ok: true });
+  });

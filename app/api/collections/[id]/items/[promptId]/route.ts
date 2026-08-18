@@ -1,0 +1,1 @@
+type Context = { params: Promise<{ id: string; promptId: string }> };
