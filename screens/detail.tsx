@@ -1,9 +1,12 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import type { PromptDetail } from "@shared/types";
+import { Lineage } from "@/components/lineage";
 import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 import { WithVariables } from "@/components/variables";
+import { byline, formatCount, profileHref } from "@/lib/display";
 import { cn } from "@/lib/utils";
 
 const LONG = 1800;
@@ -77,6 +80,27 @@ function QualityReview({ prompt }: { prompt: PromptDetail }) {
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{prompt.qualityScoreRationale}</p>
       )}
       <p className="mt-2 text-xs text-muted-foreground">Scored by an AI model when it was published</p>
+    </section>
+  );
+}
+
+function LineagePanel({ prompt }: { prompt: PromptDetail }) {
+  if (!prompt.parent && !prompt.origin && prompt.forks.length === 0) return null;
+  const self = { id: prompt.id, title: prompt.title, author: prompt.author, current: true, forks: prompt.forks };
+  const shown = prompt.forks.length;
+  return (
+    <section>
+      <h2 className="text-sm font-medium">Lineage</h2>
+      <Lineage item={prompt.parent ? { ...prompt.parent, forks: [self] } : self} />
+      {prompt.origin && (
+        <p className="text-xs text-muted-foreground">
+          First written by{" "}
+          <Link href={profileHref(prompt.origin)} className="text-foreground underline underline-offset-4">
+            {byline(prompt.origin)}
+          </Link>
+        </p>
+      )}
+      {prompt.forkCount > shown && <p className="text-xs text-muted-foreground">Showing {shown} of {formatCount(prompt.forkCount)} forks</p>}
     </section>
   );
 }
