@@ -1,13 +1,31 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Check, Copy, Download, GitFork, MoreHorizontal, Pencil, Play, Share2, Star } from "lucide-react";
+import type { Prompt } from "@shared/schema";
 import type { PromptCard, PromptDetail } from "@shared/types";
+import { Comments } from "@/components/comments";
 import { Lineage } from "@/components/lineage";
 import { Markdown } from "@/components/markdown";
+import { QualityBadge } from "@/components/quality";
+import { SaveToCollection } from "@/components/save-to-collection";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { UserAvatar } from "@/components/user-avatar";
 import { WithVariables } from "@/components/variables";
-import { byline, displayName, formatCount, profileHref } from "@/lib/display";
+import { useAuth } from "@/hooks/use-auth";
+import { track, useCopyPrompt, useLoginGate, useStar } from "@/hooks/use-prompt-actions";
+import { useToast } from "@/hooks/use-toast";
+import { byline, displayName, formatCount, formatDate, profileHref, tagHref, typeLabel } from "@/lib/display";
+import { apiRequest, refreshPrompts } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 
 const LONG = 1800;
@@ -17,6 +35,198 @@ const awaitingScore = (prompt: PromptDetail | undefined) =>
   prompt?.status === "published" &&
   prompt.qualityScore === null &&
   Date.now() - new Date(prompt.updatedAt).getTime() < SCORE_WAIT_MS;
+
+function Detail({ prompt }: { prompt: PromptDetail }) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const router = useRouter();
+  const gate = useLoginGate();
+  const star = useStar(prompt);
+  const { copied, copy } = useCopyPrompt(prompt.id);
+  const isOwner = user?.id === prompt.userId;
+
+  const fork = useMutation({
+    mutationFn: () => apiRequest<Prompt>("POST", `/api/prompts/${prompt.id}/fork`),
+    onSuccess: (copy) => {
+      refreshPrompts();
+      toast({ description: "This is your copy. Edit it, then publish." });
+      router.push(`/create?edit=${copy.id}`);
+    },
+    onError: (err) => toast({ description: err.message, variant: "destructive" }),
+  });
+
+  function download() {
+    const url = URL.createObjectURL(new Blob([prompt.content], { type: "text/markdown" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${prompt.slug}.md`;
+    link.click();
+    URL.revokeObjectURL(url);
+    track(prompt.id, "download");
+  }
+
+  async function share() {
+    const url = `${location.origin}/p/${prompt.id}`;
+    try {
+      if (navigator.share) await navigator.share({ title: prompt.title, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        toast({ description: "Link copied" });
+      }
+      track(prompt.id, "share");
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") toast({ description: `Couldn't copy. The link is ${url}` });
+    }
+  }
+
+  return (
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <article className="min-w-0">
+        {prompt.coverUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- served and cached by our own route
+          <img src={prompt.coverUrl} alt="" className="mb-6 aspect-[5/2] w-full rounded-lg border object-cover" />
+        )}
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          {typeLabel(prompt.type)}
+          <QualityBadge score={prompt.qualityScore} />
+          {prompt.status === "draft" && <Badge tone="warn">Draft, only you can see this</Badge>}
+        </div>
+        <h1 className="mt-2 text-balance break-words text-3xl font-semibold tracking-tight">{prompt.title}</h1>
+        {prompt.description && <p className="mt-3 max-w-2xl text-pretty text-muted-foreground">{prompt.description}</p>}
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          {prompt.author && (
+            <Link href={profileHref(prompt.author)} className="flex items-center gap-2 font-medium underline-offset-4 hover:underline">
+              <UserAvatar user={prompt.author} className="size-6" />
+              {byline(prompt.author)}
+            </Link>
+          )}
+          <span className="text-muted-foreground">{formatDate(prompt.publishedAt ?? prompt.createdAt)}</span>
+          {prompt.parent && (
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <GitFork className="size-4 text-primary" aria-hidden />
+              Forked from
+              <Link href={`/p/${prompt.parent.id}`} className="text-foreground underline underline-offset-4">
+                {byline(prompt.parent.author)}
+              </Link>
+            </span>
+          )}
+        </div>
+
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Button asChild>
+            <Link href={`/run?promptId=${prompt.id}`}>
+              <Play />
+              Run
+            </Link>
+          </Button>
+          <Button variant="outline" onClick={copy}>
+            {copied ? <Check className="text-good" /> : <Copy />}
+            {copied ? "Copied" : "Copy"}
+          </Button>
+          {isOwner ? (
+            <Button asChild variant="outline">
+              <Link href={`/create?edit=${prompt.id}`}>
+                <Pencil />
+                Edit
+              </Link>
+            </Button>
+          ) : (
+            <Button variant="outline" onClick={() => gate(() => fork.mutate())} disabled={fork.isPending}>
+              <GitFork />
+              {fork.isPending ? "Forking…" : "Fork"}
+            </Button>
+          )}
+          <Button variant="outline" onClick={star.toggle} disabled={star.pending} aria-pressed={star.starred}>
+            <Star className={star.starred ? "fill-primary text-primary" : undefined} />
+            {star.starred ? "Starred" : "Star"}
+            <span className="tabular-nums text-muted-foreground">{formatCount(star.count)}</span>
+          </Button>
+          <SaveToCollection promptId={prompt.id} />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" aria-label="More actions">
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={download}>
+                <Download />
+                Download as Markdown
+              </DropdownMenuItem>
+              {prompt.status === "published" && (
+                <>
+                  <DropdownMenuItem onSelect={share}>
+                    <Share2 />
+                    Share link
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <a
+                      href={`https://x.com/intent/post?text=${encodeURIComponent(prompt.title)}`}
+                      onClick={(e) => {
+                        const url = new URL(e.currentTarget.href);
+                        url.searchParams.set("url", `${location.origin}/p/${prompt.id}`);
+                        e.currentTarget.href = url.href;
+                        track(prompt.id, "share");
+                      }}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span aria-hidden className="w-4 text-center text-sm font-semibold">X</span>
+                      Post on X
+                    </a>
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        <PromptBody content={prompt.content} />
+
+        {prompt.tags.length > 0 && (
+          <ul aria-label="Tags" className="mt-4 flex flex-wrap gap-1.5">
+            {prompt.tags.map((tag) => (
+              <li key={tag}>
+                <Link href={tagHref(tag)} className="block rounded border px-2 py-1 text-xs text-muted-foreground hover:border-foreground/40 hover:text-foreground">
+                  {tag}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="mt-12">
+          <Comments promptId={prompt.id} ownerId={prompt.userId} />
+        </div>
+      </article>
+
+      <aside className="space-y-8 lg:sticky lg:top-20 lg:self-start">
+        <QualityReview prompt={prompt} />
+        <LineagePanel prompt={prompt} />
+        <section>
+          <h2 className="mb-2 text-sm font-medium">Activity</h2>
+          <dl className="space-y-1.5 text-sm">
+            {(
+              [
+                ["Runs", prompt.runCount],
+                ["Copies", prompt.copyCount],
+                ["Views", prompt.viewCount],
+                ["Downloads", prompt.downloadCount],
+                ["Shares", prompt.shareCount],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="flex justify-between">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="tabular-nums">{formatCount(value)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        {prompt.author && <MoreByAuthor prompt={prompt} />}
+      </aside>
+    </div>
+  );
+}
 
 function PromptBody({ content }: { content: string }) {
   const [source, setSource] = useState(false);
