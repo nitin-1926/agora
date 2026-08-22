@@ -56,3 +56,27 @@ function PromptBody({ content }: { content: string }) {
     </section>
   );
 }
+
+function QualityReview({ prompt }: { prompt: PromptDetail }) {
+  if (prompt.qualityScore === null) {
+    return awaitingScore(prompt) ? (
+      <section role="status">
+        <h2 className="text-sm font-medium">Quality review</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Reading this prompt. The score shows up here in a few seconds.</p>
+      </section>
+    ) : null;
+  }
+  return (
+    <section>
+      <h2 className="text-sm font-medium">Quality review</h2>
+      <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight">
+        {Math.round(prompt.qualityScore)}
+        <span className="text-base font-normal text-muted-foreground"> / 100</span>
+      </p>
+      {prompt.qualityScoreRationale && (
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{prompt.qualityScoreRationale}</p>
+      )}
+      <p className="mt-2 text-xs text-muted-foreground">Scored by an AI model when it was published</p>
+    </section>
+  );
+}
