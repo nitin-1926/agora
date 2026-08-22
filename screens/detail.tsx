@@ -1,12 +1,13 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import type { PromptDetail } from "@shared/types";
+import { useQuery } from "@tanstack/react-query";
+import type { PromptCard, PromptDetail } from "@shared/types";
 import { Lineage } from "@/components/lineage";
 import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 import { WithVariables } from "@/components/variables";
-import { byline, formatCount, profileHref } from "@/lib/display";
+import { byline, displayName, formatCount, profileHref } from "@/lib/display";
 import { cn } from "@/lib/utils";
 
 const LONG = 1800;
@@ -101,6 +102,26 @@ function LineagePanel({ prompt }: { prompt: PromptDetail }) {
         </p>
       )}
       {prompt.forkCount > shown && <p className="text-xs text-muted-foreground">Showing {shown} of {formatCount(prompt.forkCount)} forks</p>}
+    </section>
+  );
+}
+
+function MoreByAuthor({ prompt }: { prompt: PromptDetail }) {
+  const { data } = useQuery<PromptCard[]>({ queryKey: [`/api/users/${prompt.userId}/prompts`] });
+  const others = data?.filter((p) => p.id !== prompt.id).slice(0, 4) ?? [];
+  if (others.length === 0) return null;
+  return (
+    <section>
+      <h2 className="mb-1 text-sm font-medium">More by {displayName(prompt.author)}</h2>
+      <ul>
+        {others.map((other) => (
+          <li key={other.id}>
+            <Link href={`/p/${other.id}`} className="block py-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+              {other.title}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
