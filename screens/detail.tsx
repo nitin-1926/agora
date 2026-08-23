@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -11,6 +12,7 @@ import { Lineage } from "@/components/lineage";
 import { Markdown } from "@/components/markdown";
 import { QualityBadge } from "@/components/quality";
 import { SaveToCollection } from "@/components/save-to-collection";
+import { Loaded, Page } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/user-avatar";
 import { WithVariables } from "@/components/variables";
 import { useAuth } from "@/hooks/use-auth";
@@ -35,6 +38,26 @@ const awaitingScore = (prompt: PromptDetail | undefined) =>
   prompt?.status === "published" &&
   prompt.qualityScore === null &&
   Date.now() - new Date(prompt.updatedAt).getTime() < SCORE_WAIT_MS;
+
+export default function DetailPage({ id }: { id: number }) {
+  const query = useQuery<PromptDetail>({
+    queryKey: [`/api/prompts/${id}`],
+    refetchInterval: ({ state }) => (awaitingScore(state.data) ? 3000 : false),
+  });
+  const status = query.data?.status;
+
+  useEffect(() => {
+    if (status === "published") track(id, "view");
+  }, [id, status]);
+
+  return (
+    <Page className="max-w-6xl">
+      <Loaded query={query} skeleton={<Skeleton className="h-96 w-full" />}>
+        {(prompt) => <Detail prompt={prompt} />}
+      </Loaded>
+    </Page>
+  );
+}
 
 function Detail({ prompt }: { prompt: PromptDetail }) {
   const { user } = useAuth();
