@@ -514,6 +514,15 @@ class Storage {
     return user;
   }
 
+  async updateUserProfile(
+    userId: string,
+    data: Partial<
+      Pick<User, "handle" | "bio" | "bannerUrl" | "firstName" | "lastName" | "profileImageUrl">
+    >
+  ): Promise<void> {
+    await db.update(users).set({ ...data, updatedAt: new Date() }).where(eq(users.id, userId));
+  }
+
   async getUserStats(userId: string): Promise<{ totalStars: number; totalCopies: number; totalRuns: number; totalViews: number; promptCount: number }> {
     const result = await db
       .select({
