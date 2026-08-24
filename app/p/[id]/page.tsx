@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { cache } from "react";
+import { Prefetch } from "@/components/prefetch";
 import { getOptionalUserId } from "@/lib/get-session";
+import DetailPage from "@/screens/detail";
 import { storage } from "@/server/storage";
 
 type Props = { params: Promise<{ id: string }> };
@@ -21,4 +24,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: { type: "article", siteName: "Agora", title: prompt.title, description },
     robots: prompt.status === "published" ? undefined : { index: false },
   };
+}
+
+export default async function Page({ params }: Props) {
+  const prompt = await load((await params).id);
+  if (!prompt) notFound();
+  return (
+    <Prefetch
+      queries={[
+        [[`/api/prompts/${prompt.id}`], async () => prompt],
+        [[`/api/prompts/${prompt.id}/comments`], () => storage.getCommentsByPromptId(prompt.id)],
+      ]}
+    >
+      <DetailPage id={prompt.id} />
+    </Prefetch>
+  );
 }
