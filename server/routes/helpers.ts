@@ -1,10 +1,20 @@
 import { z } from "zod";
 
+/** An image the browser has already resized, stored inline. */
+const inlineImage = (maxChars: number) =>
+  z
+    .string()
+    .max(maxChars, "Image is too large")
+    .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/, "Upload a JPEG, PNG or WebP image")
+    .nullable();
+
 export const handleSchema = z
   .string()
   .trim()
   .toLowerCase()
   .regex(/^[a-z0-9_]{3,40}$/, "Use 3-40 lowercase letters, digits or underscores");
+
+const name = z.string().trim().max(60).transform((s) => s || null);
 
 export const commentSchema = z.object({
   content: z.string().trim().min(1, "Write something first").max(2000),
