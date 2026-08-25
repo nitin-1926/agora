@@ -2,8 +2,8 @@ import { z } from "zod";
 import type { Collection, Prompt } from "@shared/schema";
 import { HttpError, authed, json, parseBody, requireId } from "../http";
 import { enforceLimit } from "../rate-limit";
-import { storage } from "../storage";
-import { collectionNameSchema, commentSchema } from "./helpers";
+import { isUniqueViolation, storage } from "../storage";
+import { collectionNameSchema, commentSchema, profileSchema } from "./helpers";
 
 /** Stops one account from flooding the library or pumping a prompt's fork count. */
 const limitWrites = (userId: string, what: string, perHour: number) =>
@@ -85,6 +85,20 @@ export const apiCommentDelete = (idParam: string) =>
     }
     await storage.deleteComment(comment.id);
     return json({ ok: true });
+  });
+
+/* ---------- profile ---------- */
+
+export const apiProfileUpdate = (body: unknown) =>
+  authed("Failed to update profile", async (userId) => {
+    const data = parseBody(profileSchema, body);
+    try {
+      await storage.updateUserProfile(userId, data);
+    } catch (err) {
+      if (isUniqueViolation(err)) throw new HttpError(409, "That handle is taken");
+      throw err;
+    }
+    return json(await storage.getSelf(userId));
   });
 
 /* ---------- collections ---------- */
