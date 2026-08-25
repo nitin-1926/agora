@@ -16,6 +16,23 @@ export const handleSchema = z
 
 const name = z.string().trim().max(60).transform((s) => s || null);
 
+export const profileSchema = z
+  .object({
+    handle: handleSchema,
+    bio: z.string().trim().max(280).transform((s) => s || null),
+    bannerUrl: z
+      .string()
+      .trim()
+      .max(2048)
+      .refine((s) => !s || /^https:\/\/\S+$/.test(s), "Use an https:// image address")
+      .transform((s) => s || null)
+      .nullable(),
+    firstName: name,
+    lastName: name,
+    profileImageUrl: inlineImage(80_000),
+  })
+  .partial();
+
 export const commentSchema = z.object({
   content: z.string().trim().min(1, "Write something first").max(2000),
   parentId: z.number().int().positive().nullish(),
