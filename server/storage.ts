@@ -44,6 +44,7 @@ import type {
   LineageNode,
   PromptCard,
   PromptDetail,
+  PublicUser,
   SelfUser,
   TopCreator,
 } from "@shared/types";
@@ -512,6 +513,15 @@ class Storage {
       .from(users)
       .where(eq(users.id, id));
     return user;
+  }
+
+  /** Looks a creator up by handle first, then by id. */
+  async getPublicUser(slug: string): Promise<PublicUser | undefined> {
+    const rows = await db
+      .select(publicUserColumns)
+      .from(users)
+      .where(or(eq(users.handle, slug.toLowerCase()), eq(users.id, slug)));
+    return rows.find((u) => u.handle === slug.toLowerCase()) ?? rows[0];
   }
 
   async updateUserProfile(
