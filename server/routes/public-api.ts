@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { getOptionalUserId } from "@/lib/get-session";
+import { ensureHandle } from "../auth-users";
 import { HttpError, clientIp, dataUrlImage, handle, json, parseBody, parsePage, requireId } from "../http";
 import { withinLimit } from "../rate-limit";
 import { storage } from "../storage";
@@ -63,3 +65,10 @@ export const apiCommentsList = (idParam: string) =>
     if (!(await storage.getReadablePrompt(id, await getOptionalUserId()))) throw notFound();
     return json(await storage.getCommentsByPromptId(id));
   });
+
+async function findCreator(slug: string) {
+  const user = await storage.getPublicUser(slug);
+  if (!user) throw new HttpError(404, "Creator not found");
+  if (!user.handle) after(() => ensureHandle(user).catch((err) => console.error("Handle not assigned:", err)));
+  return user;
+}
