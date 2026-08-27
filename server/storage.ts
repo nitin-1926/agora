@@ -47,6 +47,7 @@ import type {
   PublicUser,
   SelfUser,
   TopCreator,
+  UserStats,
 } from "@shared/types";
 import { db } from "./db";
 
@@ -533,18 +534,27 @@ class Storage {
     await db.update(users).set({ ...data, updatedAt: new Date() }).where(eq(users.id, userId));
   }
 
-  async getUserStats(userId: string): Promise<{ totalStars: number; totalCopies: number; totalRuns: number; totalViews: number; promptCount: number }> {
-    const result = await db
-      .select({
-        totalStars: sql<number>`COALESCE(SUM(${prompts.starCount}), 0)`,
-        totalCopies: sql<number>`COALESCE(SUM(${prompts.copyCount}), 0)`,
-        totalRuns: sql<number>`COALESCE(SUM(${prompts.runCount}), 0)`,
-        totalViews: sql<number>`COALESCE(SUM(${prompts.viewCount}), 0)`,
-        promptCount: sql<number>`COUNT(*)`,
-      })
-      .from(prompts)
-      .where(and(eq(prompts.userId, userId), eq(prompts.status, "published")));
-    return result[0] || { totalStars: 0, totalCopies: 0, totalRuns: 0, totalViews: 0, promptCount: 0 };
+  async getUserStats(userId: string): Promise<UserStats> {
+    const mine = and(eq(prompts.userId, userId), eq(prompts.status, "published"));
+    const [[totals], [fans]] = await Promise.all([
+      db
+        .select({
+          totalStars: sum(prompts.starCount),
+          totalCopies: sum(prompts.copyCount),
+          totalRuns: sum(prompts.runCount),
+          totalViews: sum(prompts.viewCount),
+          totalForks: sum(prompts.forkCount),
+          promptCount: count(),
+        })
+        .from(prompts)
+        .where(mine),
+      db
+        .select({ stargazers: sql<number>`COUNT(DISTINCT ${stars.userId})`.mapWith(Number) })
+        .from(stars)
+        .innerJoin(prompts, eq(prompts.id, stars.promptId))
+        .where(mine),
+    ]);
+    return { ...totals, stargazers: fans.stargazers };
   }
 
   async getDashboardStats(userId: string): Promise<{ totalStars: number; totalCopies: number; totalRuns: number; promptCount: number; draftCount: number }> {
