@@ -19,6 +19,16 @@ export type Author = Pick<
   "id" | "handle" | "firstName" | "lastName" | "profileImageUrl"
 >;
 
+export type UserStats = {
+  totalStars: number;
+  totalCopies: number;
+  totalRuns: number;
+  totalViews: number;
+  totalForks: number;
+  promptCount: number;
+  stargazers: number;
+};
+
 /** A prompt in a list: no body, no inline image. */
 export type PromptCard = Omit<
   Prompt,
