@@ -72,3 +72,9 @@ async function findCreator(slug: string) {
   if (!user.handle) after(() => ensureHandle(user).catch((err) => console.error("Handle not assigned:", err)));
   return user;
 }
+
+export const apiUserProfile = (slug: string) =>
+  handle("Failed to load creator", async () => {
+    const user = await findCreator(slug);
+    return json({ ...user, ...(await storage.getUserStats(user.id)) });
+  });
