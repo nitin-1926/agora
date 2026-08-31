@@ -78,3 +78,8 @@ export const apiUserProfile = (slug: string) =>
     const user = await findCreator(slug);
     return json({ ...user, ...(await storage.getUserStats(user.id)) });
   });
+
+export const apiUserAvatar = (id: string) =>
+  handle("Failed to load avatar", async () =>
+    dataUrlImage((await storage.getUserById(id))?.profileImageUrl, "public")
+  );
