@@ -236,11 +236,13 @@ class Storage {
     return [root, ...forks, ...nested];
   }
 
-  async getPromptsByUserId(userId: string, includeDrafts = false): Promise<Prompt[]> {
-    if (includeDrafts) {
-      return db.select().from(prompts).where(eq(prompts.userId, userId)).orderBy(desc(prompts.createdAt));
-    }
-    return db.select().from(prompts).where(and(eq(prompts.userId, userId), eq(prompts.status, "published"))).orderBy(desc(prompts.createdAt));
+  async getPromptsByUserId(userId: string, includeDrafts = false): Promise<PromptCard[]> {
+    return db
+      .select({ ...cardColumns, author: authorColumns })
+      .from(prompts)
+      .leftJoin(users, eq(users.id, prompts.userId))
+      .where(and(eq(prompts.userId, userId), includeDrafts ? undefined : eq(prompts.status, "published")))
+      .orderBy(desc(prompts.createdAt), desc(prompts.id));
   }
 
   async createPrompt(prompt: InsertPrompt): Promise<Prompt> {
