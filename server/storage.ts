@@ -392,6 +392,17 @@ class Storage {
     });
   }
 
+  /** Stars (or unstars) everything a creator has published. */
+  async starAllByCreator(userId: string, creatorId: string, starred: boolean): Promise<void> {
+    await db.transaction(async (tx) => {
+      const rows = await tx
+        .select({ id: prompts.id })
+        .from(prompts)
+        .where(and(eq(prompts.userId, creatorId), eq(prompts.status, "published")));
+      await this.setStars(tx, userId, rows.map((r) => r.id), starred);
+    });
+  }
+
   async getUserStarredPromptIds(userId: string): Promise<number[]> {
     const rows = await db.select({ id: stars.promptId }).from(stars).where(eq(stars.userId, userId));
     return rows.map((r) => r.id);
