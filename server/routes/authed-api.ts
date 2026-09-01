@@ -52,6 +52,14 @@ export const apiPromptStar = (idParam: string) =>
 export const apiStars = () =>
   authed("Failed to load stars", async (userId) => json(await storage.getUserStarredPromptIds(userId)));
 
+export const apiStarAll = (creatorId: string, body: unknown) =>
+  authed("Failed to update stars", async (userId) => {
+    const { starred } = parseBody(z.object({ starred: z.boolean() }), body);
+    if (creatorId === userId) throw new HttpError(400, "These prompts are yours");
+    await storage.starAllByCreator(userId, creatorId, starred);
+    return json({ starred });
+  });
+
 /* ---------- comments ---------- */
 
 export const apiCommentCreate = (idParam: string, body: unknown) =>
