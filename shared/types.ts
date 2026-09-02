@@ -29,6 +29,8 @@ export type UserStats = {
   stargazers: number;
 };
 
+export type Profile = PublicUser & UserStats;
+
 /** A prompt in a list: no body, no inline image. */
 export type PromptCard = Omit<
   Prompt,

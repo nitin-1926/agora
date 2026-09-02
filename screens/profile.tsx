@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Star } from "lucide-react";
-import type { PromptCard, SelfUser } from "@shared/types";
+import { Pencil, Star } from "lucide-react";
+import type { Profile, PromptCard, SelfUser } from "@shared/types";
+import { PromptGrid, PromptGridSkeleton } from "@/components/prompt-card";
+import { EmptyState, Loaded, Page } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
@@ -12,9 +14,88 @@ import { UserAvatar } from "@/components/user-avatar";
 import { useAuth } from "@/hooks/use-auth";
 import { useLoginGate } from "@/hooks/use-prompt-actions";
 import { useToast } from "@/hooks/use-toast";
-import { plural } from "@/lib/display";
+import { displayName, formatCount, formatDate, plural } from "@/lib/display";
 import { fitImage } from "@/lib/image";
 import { apiRequest, refresh, refreshPrompts } from "@/lib/queryClient";
+
+function ProfileView({ profile }: { profile: Profile }) {
+  const { user } = useAuth();
+  const [editing, setEditing] = useState(false);
+  const prompts = useQuery<PromptCard[]>({ queryKey: [`/api/users/${profile.id}/prompts`] });
+  const isOwner = user?.id === profile.id;
+
+  return (
+    <>
+      {profile.bannerUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- any https address the creator picked
+        <img src={profile.bannerUrl} alt="" referrerPolicy="no-referrer" className="h-44 w-full bg-stone object-cover sm:h-56" />
+      ) : (
+        <div aria-hidden className="inscription h-28 select-none px-4 pt-3 text-sm sm:h-32 sm:px-6 sm:pt-7">
+          {`${profile.bio || displayName(profile)} `.repeat(30).slice(0, 1200)}
+        </div>
+      )}
+      <Page className="pt-0">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <UserAvatar user={profile} className="-mt-10 size-24 border-4 border-background text-3xl" />
+          <div className="pt-4">
+            {isOwner ? (
+              !editing && (
+                <Button variant="outline" onClick={() => setEditing(true)}>
+                  <Pencil />
+                  Edit profile
+                </Button>
+              )
+            ) : (
+              <StarAll creatorId={profile.id} prompts={prompts.data ?? []} />
+            )}
+          </div>
+        </div>
+
+        {editing && user ? (
+          <EditProfile user={user} onDone={() => setEditing(false)} />
+        ) : (
+          <>
+            <h1 className="mt-3 text-2xl font-semibold tracking-tight">{displayName(profile)}</h1>
+            <p className="text-sm text-muted-foreground">
+              {profile.handle && `@${profile.handle} · `}Joined {formatDate(profile.createdAt)}
+            </p>
+            {profile.bio && <p className="mt-3 max-w-2xl whitespace-pre-line text-pretty">{profile.bio}</p>}
+          </>
+        )}
+
+        <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3">
+          {(
+            [
+              ["Prompts", profile.promptCount],
+              ["Stars", profile.totalStars],
+              ["Stargazers", profile.stargazers],
+              ["Forks", profile.totalForks],
+              ["Runs", profile.totalRuns],
+              ["Copies", profile.totalCopies],
+              ["Views", profile.totalViews],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className="flex flex-col-reverse">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="text-lg font-medium tabular-nums">{formatCount(value)}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <h2 className="mb-4 mt-10 text-lg font-semibold">Published prompts</h2>
+        <Loaded query={prompts} skeleton={<PromptGridSkeleton count={3} />}>
+          {(published) =>
+            published.length ? (
+              <PromptGrid prompts={published} />
+            ) : (
+              <EmptyState title="Nothing published yet">{isOwner ? "Prompts you publish are listed here." : undefined}</EmptyState>
+            )
+          }
+        </Loaded>
+      </Page>
+    </>
+  );
+}
 
 /** Agora has no follow graph: backing a creator means starring everything they've published. */
 function StarAll({ creatorId, prompts }: { creatorId: string; prompts: PromptCard[] }) {
