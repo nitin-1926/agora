@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { cache } from "react";
+import { Prefetch } from "@/components/prefetch";
 import { displayName, profileHref } from "@/lib/display";
+import ProfilePage from "@/screens/profile";
 import { storage } from "@/server/storage";
 
 type Props = { params: Promise<{ id: string }> };
@@ -21,4 +24,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: { canonical: profileHref(user) },
     openGraph: { type: "profile", siteName: "Agora", title, description },
   };
+}
+
+export default async function Page({ params }: Props) {
+  const user = await load((await params).id);
+  if (!user) notFound();
+  return (
+    <Prefetch
+      queries={[
+        [[`/api/users/${user.id}`], async () => user],
+        [[`/api/users/${user.id}/prompts`], () => storage.getPromptsByUserId(user.id)],
+      ]}
+    >
+      <ProfilePage id={user.id} />
+    </Prefetch>
+  );
 }
