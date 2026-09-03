@@ -10,6 +10,7 @@ import { EmptyState, Loaded, Page } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/user-avatar";
 import { useAuth } from "@/hooks/use-auth";
 import { useLoginGate } from "@/hooks/use-prompt-actions";
@@ -17,6 +18,11 @@ import { useToast } from "@/hooks/use-toast";
 import { displayName, formatCount, formatDate, plural } from "@/lib/display";
 import { fitImage } from "@/lib/image";
 import { apiRequest, refresh, refreshPrompts } from "@/lib/queryClient";
+
+export default function ProfilePage({ id }: { id: string }) {
+  const query = useQuery<Profile>({ queryKey: [`/api/users/${id}`] });
+  return <Loaded query={query} skeleton={<Skeleton className="h-64 w-full" />}>{(profile) => <ProfileView profile={profile} />}</Loaded>;
+}
 
 function ProfileView({ profile }: { profile: Profile }) {
   const { user } = useAuth();
