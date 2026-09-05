@@ -162,3 +162,8 @@ export const apiCollectionItemDelete = (idParam: string, promptIdParam: string) 
     await storage.removeFromCollection(collection.id, requireId(promptIdParam));
     return json({ ok: true });
   });
+
+/* ---------- dashboard ---------- */
+
+export const apiDashboardStats = () =>
+  authed("Failed to load stats", async (userId) => json(await storage.getDashboardStats(userId)));
