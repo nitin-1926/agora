@@ -572,26 +572,15 @@ class Storage {
     return { ...totals, stargazers: fans.stargazers };
   }
 
-  async getDashboardStats(userId: string): Promise<{ totalStars: number; totalCopies: number; totalRuns: number; promptCount: number; draftCount: number }> {
-    const published = await db
-      .select({
-        totalStars: sql<number>`COALESCE(SUM(${prompts.starCount}), 0)`,
-        totalCopies: sql<number>`COALESCE(SUM(${prompts.copyCount}), 0)`,
-        totalRuns: sql<number>`COALESCE(SUM(${prompts.runCount}), 0)`,
-        promptCount: sql<number>`COUNT(*)`,
-      })
-      .from(prompts)
-      .where(and(eq(prompts.userId, userId), eq(prompts.status, "published")));
-
-    const drafts = await db
-      .select({ draftCount: sql<number>`COUNT(*)` })
-      .from(prompts)
-      .where(and(eq(prompts.userId, userId), eq(prompts.status, "draft")));
-
-    return {
-      ...(published[0] || { totalStars: 0, totalCopies: 0, totalRuns: 0, promptCount: 0 }),
-      draftCount: Number(drafts[0]?.draftCount || 0),
-    };
+  async getDashboardStats(userId: string) {
+    const [stats, [drafts]] = await Promise.all([
+      this.getUserStats(userId),
+      db
+        .select({ draftCount: count() })
+        .from(prompts)
+        .where(and(eq(prompts.userId, userId), eq(prompts.status, "draft"))),
+    ]);
+    return { ...stats, draftCount: drafts.draftCount };
   }
 
   async getTopCreators(limit = 5): Promise<TopCreator[]> {
