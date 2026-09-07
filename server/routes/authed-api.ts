@@ -167,3 +167,6 @@ export const apiCollectionItemDelete = (idParam: string, promptIdParam: string) 
 
 export const apiDashboardStats = () =>
   authed("Failed to load stats", async (userId) => json(await storage.getDashboardStats(userId)));
+
+export const apiDashboardPrompts = () =>
+  authed("Failed to load your prompts", async (userId) => json(await storage.getPromptsByUserId(userId, true)));
