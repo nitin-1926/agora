@@ -6,6 +6,7 @@ import {
   eq,
   getTableColumns,
   gt,
+  gte,
   ilike,
   inArray,
   isNull,
@@ -690,98 +691,47 @@ class Storage {
     return db.select().from(payouts).where(eq(payouts.userId, userId)).orderBy(desc(payouts.createdAt));
   }
 
-  async getDashboardAnalytics(userId: string): Promise<{
-    dailyStats: { date: string; stars: number; runs: number }[];
-    topContent: { title: string; views: number }[];
-    typeBreakdown: { type: string; count: number }[];
-  }> {
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  /* ---------- analytics ---------- */
 
-    const userPromptIds = await db
-      .select({ id: prompts.id })
-      .from(prompts)
-      .where(and(eq(prompts.userId, userId), eq(prompts.status, "published")));
-    const promptIds = userPromptIds.map((p) => p.id);
+  async getDashboardAnalytics(userId: string) {
+    const DAYS = 30;
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const since = new Date(today.getTime() - (DAYS - 1) * 86_400_000);
+    const mine = and(eq(prompts.userId, userId), eq(prompts.status, "published"));
 
-    const dateMap: Record<string, { stars: number; runs: number }> = {};
-    for (let i = 0; i < 30; i++) {
-      const d = new Date();
-      d.setDate(d.getDate() - (29 - i));
-      const key = d.toISOString().split("T")[0];
-      dateMap[key] = { stars: 0, runs: 0 };
-    }
+    const perDay = (table: typeof stars | typeof promptRuns, only?: SQL) => {
+      const day = sql<string>`TO_CHAR(${table.createdAt}, 'YYYY-MM-DD')`;
+      return db
+        .select({ day, count: count() })
+        .from(table)
+        .innerJoin(prompts, eq(prompts.id, table.promptId))
+        .where(and(mine, gte(table.createdAt, since), only))
+        .groupBy(day);
+    };
 
-    if (promptIds.length > 0) {
-      const starsByDay = await db
-        .select({
-          day: sql<string>`TO_CHAR(${stars.createdAt}, 'YYYY-MM-DD')`,
-          count: sql<number>`COUNT(*)`,
-        })
-        .from(stars)
-        .where(
-          and(
-            inArray(stars.promptId, promptIds),
-            sql`${stars.createdAt} >= ${thirtyDaysAgo}`
-          )
-        )
-        .groupBy(sql`TO_CHAR(${stars.createdAt}, 'YYYY-MM-DD')`);
-
-      for (const row of starsByDay) {
-        if (dateMap[row.day]) {
-          dateMap[row.day].stars = Number(row.count);
-        }
-      }
-
-      const runsByDay = await db
-        .select({
-          day: sql<string>`TO_CHAR(${promptRuns.createdAt}, 'YYYY-MM-DD')`,
-          count: sql<number>`COUNT(*)`,
-        })
-        .from(promptRuns)
-        .where(
-          and(
-            inArray(promptRuns.promptId, promptIds),
-            sql`${promptRuns.createdAt} >= ${thirtyDaysAgo}`
-          )
-        )
-        .groupBy(sql`TO_CHAR(${promptRuns.createdAt}, 'YYYY-MM-DD')`);
-
-      for (const row of runsByDay) {
-        if (dateMap[row.day]) {
-          dateMap[row.day].runs = Number(row.count);
-        }
-      }
-    }
-
-    const dailyStats = Object.entries(dateMap).map(([date, vals]) => ({
-      date,
-      ...vals,
-    }));
-
-    const topContent = promptIds.length > 0
-      ? await db
-          .select({ title: prompts.title, views: prompts.viewCount })
-          .from(prompts)
-          .where(and(eq(prompts.userId, userId), eq(prompts.status, "published")))
-          .orderBy(desc(prompts.viewCount))
-          .limit(5)
-      : [];
-
-    const typeBreakdownRaw = await db
-      .select({
-        type: prompts.type,
-        count: sql<number>`COUNT(*)`,
-      })
-      .from(prompts)
-      .where(eq(prompts.userId, userId))
-      .groupBy(prompts.type);
-
-    const typeBreakdown = typeBreakdownRaw.map((r) => ({
-      type: r.type === "persona" ? "Agent Personas" : r.type === "prompt" ? "Prompts" : r.type,
-      count: Number(r.count),
-    }));
-
+    const [starDays, runDays, topContent, typeBreakdown] = await Promise.all([
+      perDay(stars),
+      perDay(promptRuns, ne(promptRuns.output, "")), // a failed run has no answer
+      db
+        .select({ id: prompts.id, title: prompts.title, views: prompts.viewCount })
+        .from(prompts)
+        .where(mine)
+        .orderBy(desc(prompts.viewCount), desc(prompts.id))
+        .limit(5),
+      db
+        .select({ type: prompts.type, count: count() })
+        .from(prompts)
+        .where(eq(prompts.userId, userId))
+        .groupBy(prompts.type)
+        .orderBy(desc(count())),
+    ]);
+    const starsOn = new Map(starDays.map((d) => [d.day, d.count]));
+    const runsOn = new Map(runDays.map((d) => [d.day, d.count]));
+    const dailyStats = Array.from({ length: DAYS }, (_, i) => {
+      const date = new Date(since.getTime() + i * 86_400_000).toISOString().slice(0, 10);
+      return { date, stars: starsOn.get(date) ?? 0, runs: runsOn.get(date) ?? 0 };
+    });
     return { dailyStats, topContent, typeBreakdown };
   }
 }
