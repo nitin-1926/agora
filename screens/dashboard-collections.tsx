@@ -8,7 +8,7 @@ import type { PromptCard } from "@shared/types";
 import { Confirm } from "@/components/confirm";
 import { PromptRow } from "@/components/prompt-row";
 import type { CollectionSummary } from "@/components/save-to-collection";
-import { Loaded, RowsSkeleton } from "@/components/states";
+import { Loaded, Page, PageTitle, RowsSkeleton } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -23,6 +23,42 @@ function useCollectionChange<T>(mutationFn: (input: T) => Promise<unknown>) {
     onSuccess: () => refresh("/api/collections"),
     onError: (err) => toast({ description: err.message, variant: "destructive" }),
   });
+}
+
+export default function DashboardCollectionsPage() {
+  const [name, setName] = useState("");
+  const collections = useQuery<CollectionSummary[]>({ queryKey: ["/api/collections"] });
+  const create = useCollectionChange(async () => {
+    await apiRequest("POST", "/api/collections", { name });
+    setName("");
+  });
+
+  return (
+    <Page>
+      <PageTitle hint="Group prompts, then run a whole group as context for one message">Collections</PageTitle>
+      <form
+        className="mb-6 flex max-w-md gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) create.mutate(undefined);
+        }}
+      >
+        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder="New collection" aria-label="New collection name" />
+        <Button type="submit" disabled={!name.trim() || create.isPending}>
+          Create
+        </Button>
+      </form>
+      <Loaded query={collections} skeleton={<RowsSkeleton rows={3} />}>
+        {(all) => (
+          <ul className="space-y-2">
+            {all.map((collection) => (
+              <CollectionItem key={collection.id} collection={collection} />
+            ))}
+          </ul>
+        )}
+      </Loaded>
+    </Page>
+  );
 }
 
 function CollectionItem({ collection }: { collection: CollectionSummary }) {
