@@ -246,6 +246,15 @@ class Storage {
       .orderBy(desc(prompts.createdAt), desc(prompts.id));
   }
 
+  async listPublishedIds(): Promise<{ id: number; updatedAt: Date }[]> {
+    return db
+      .select({ id: prompts.id, updatedAt: prompts.updatedAt })
+      .from(prompts)
+      .where(eq(prompts.status, "published"))
+      .orderBy(desc(prompts.id))
+      .limit(5000);
+  }
+
   async createPrompt(prompt: InsertPrompt): Promise<Prompt> {
     const [created] = await db.insert(prompts).values({
       ...prompt,
