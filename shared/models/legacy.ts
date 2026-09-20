@@ -7,6 +7,7 @@
  */
 import { sql } from "drizzle-orm";
 import { index, integer, jsonb, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { promptRuns } from "../schema";
 
 export const sessions = pgTable(
   "sessions",
@@ -31,3 +32,20 @@ export const messages = pgTable("messages", {
   content: text("content").notNull(),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
+
+export const runComparisons = pgTable("run_comparisons", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull(),
+  title: varchar("title", { length: 200 }).notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const comparisonRuns = pgTable(
+  "comparison_runs",
+  {
+    id: serial("id").primaryKey(),
+    comparisonId: integer("comparison_id").notNull().references(() => runComparisons.id, { onDelete: "cascade" }),
+    runId: integer("run_id").notNull().references(() => promptRuns.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("idx_comparison_runs").on(table.comparisonId)]
+);
