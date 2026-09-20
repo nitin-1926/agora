@@ -54,6 +54,11 @@ import { db } from "./db";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+const WELCOME_CREDITS = 20;
+
+/** The latest month this process knows has no older pool left to share out. */
+let settledUpTo = "";
+
 export function slugify(s: string): string {
   return (
     s
@@ -629,6 +634,27 @@ class Storage {
 
   async getRunsByUserId(userId: string, limit = 20, offset = 0): Promise<PromptRun[]> {
     return db.select().from(promptRuns).where(eq(promptRuns.userId, userId)).orderBy(desc(promptRuns.createdAt)).limit(limit).offset(offset);
+  }
+
+  /* ---------- credits ---------- */
+
+  /** Creates the balance with its welcome credits on first use, and locks the row in a transaction. */
+  private async lockCredits(tx: Tx, userId: string): Promise<number> {
+    const [created] = await tx
+      .insert(userCredits)
+      .values({ userId, balance: WELCOME_CREDITS })
+      .onConflictDoNothing()
+      .returning();
+    if (created) {
+      await tx.insert(creditTransactions).values({
+        userId,
+        type: "bonus",
+        amount: WELCOME_CREDITS,
+        description: "Welcome bonus credits",
+      });
+    }
+    const [row] = await tx.select().from(userCredits).where(eq(userCredits.userId, userId)).for("update");
+    return row.balance;
   }
 
   async getCreditBalance(userId: string): Promise<number> {
