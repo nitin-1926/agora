@@ -657,6 +657,15 @@ class Storage {
     return row.balance;
   }
 
+  /** The only place a balance changes: balance and ledger move together or not at all. */
+  private async moveCredits(tx: Tx, userId: string, amount: number, type: string, description: string) {
+    await tx
+      .update(userCredits)
+      .set({ balance: sql`${userCredits.balance} + ${amount}`, updatedAt: new Date() })
+      .where(eq(userCredits.userId, userId));
+    await tx.insert(creditTransactions).values({ userId, type, amount, description });
+  }
+
   async getCreditBalance(userId: string): Promise<number> {
     const [record] = await db.select().from(userCredits).where(eq(userCredits.userId, userId));
     return record?.balance ?? 0;
