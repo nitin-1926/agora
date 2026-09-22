@@ -1,3 +1,5 @@
+/** Credits shared out among creators each calendar month (UTC), by engagement points. */
+export const MONTHLY_POOL = 10_000;
 /** A prompt earns only once this many different people have used it in the month. */
 export const MIN_PEOPLE = 10;
 
@@ -16,3 +18,9 @@ export const ENGAGEMENT_POINTS = {
 export type EngagementEvent = keyof typeof ENGAGEMENT_POINTS;
 
 export const monthOf = (date: Date) => date.toISOString().slice(0, 7);
+
+/** Whole credits per creator. Rounds down, so the pool is never overspent. */
+export function sharePool<T extends { score: number }>(creators: T[], pool = MONTHLY_POOL): (T & { amount: number })[] {
+  const total = creators.reduce((sum, c) => sum + c.score, 0);
+  return creators.map((c) => ({ ...c, amount: total ? Math.floor((c.score * pool) / total) : 0 }));
+}
