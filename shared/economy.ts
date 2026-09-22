@@ -1,3 +1,6 @@
+/** A prompt earns only once this many different people have used it in the month. */
+export const MIN_PEOPLE = 10;
+
 /** Points per person, prompt and month. Only signed-in people other than the author count. */
 export const ENGAGEMENT_POINTS = {
   run: 15,

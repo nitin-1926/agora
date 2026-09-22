@@ -16,7 +16,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { monthOf, type EngagementEvent } from "@shared/economy";
+import { ENGAGEMENT_POINTS, MIN_PEOPLE, monthOf, type EngagementEvent } from "@shared/economy";
 import {
   collectionItems,
   collections,
@@ -694,6 +694,27 @@ class Storage {
   async getCreatorEarnings(userId: string): Promise<number> {
     const result = await db.select({ total: sql<number>`COALESCE(SUM(${creditTransactions.amount}), 0)` }).from(creditTransactions).where(and(eq(creditTransactions.userId, userId), eq(creditTransactions.type, "earning")));
     return Number(result[0]?.total || 0);
+  }
+
+  /* ---------- creator pool ---------- */
+
+  /** Points per creator for a month, from published prompts that enough people used. */
+  private async poolScores(month: string, tx: Tx | typeof db = db): Promise<{ creator: string; score: number }[]> {
+    const points = sql`CASE ${engagementEvents.event} ${sql.join(
+      Object.entries(ENGAGEMENT_POINTS).map(([event, value]) => sql`WHEN ${event} THEN ${value}::int`),
+      sql` `
+    )} ELSE 0 END`;
+    const result = await tx.execute<{ creator: string; score: string }>(sql`
+      SELECT creator, SUM(points) AS score FROM (
+        SELECT ${prompts.userId} AS creator, SUM(${points}) AS points
+        FROM ${engagementEvents} JOIN ${prompts} ON ${prompts.id} = ${engagementEvents.promptId}
+        WHERE ${engagementEvents.month} = ${month} AND ${prompts.status} = 'published'
+        GROUP BY ${prompts.userId}, ${prompts.id}
+        HAVING COUNT(DISTINCT ${engagementEvents.userId}) >= ${MIN_PEOPLE}
+      ) AS per_prompt
+      GROUP BY creator ORDER BY creator
+    `);
+    return result.rows.map((r) => ({ creator: r.creator, score: Number(r.score) }));
   }
 
   async getPayoutEligibility(userId: string) {
