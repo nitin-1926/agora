@@ -181,3 +181,5 @@ export const apiCreditsBalance = () =>
     await storage.settlePools();
     return json({ balance: await storage.getCreditBalance(userId) });
   });
+
+const PACKS = { starter: 100, pro: 500, power: 1000 } as const;

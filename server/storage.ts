@@ -696,6 +696,26 @@ class Storage {
     return true;
   }
 
+  /** Beta packs are free, so each account gets each pack once. */
+  async claimPack(userId: string, amount: number, description: string): Promise<boolean> {
+    return db.transaction(async (tx) => {
+      await this.lockCredits(tx, userId);
+      const [claimed] = await tx
+        .select({ id: creditTransactions.id })
+        .from(creditTransactions)
+        .where(
+          and(
+            eq(creditTransactions.userId, userId),
+            eq(creditTransactions.type, "purchase"),
+            eq(creditTransactions.description, description)
+          )
+        );
+      if (claimed) return false;
+      await this.moveCredits(tx, userId, amount, "purchase", description);
+      return true;
+    });
+  }
+
   async getCreditHistory(userId: string, limit = 50): Promise<CreditTransaction[]> {
     return db.select().from(creditTransactions).where(eq(creditTransactions.userId, userId)).orderBy(desc(creditTransactions.createdAt)).limit(limit);
   }
