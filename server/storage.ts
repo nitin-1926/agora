@@ -7,6 +7,7 @@ import {
   getTableColumns,
   gt,
   gte,
+  lt,
   ilike,
   inArray,
   isNull,
@@ -16,11 +17,19 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { ENGAGEMENT_POINTS, MIN_PEOPLE, monthOf, type EngagementEvent } from "@shared/economy";
+import {
+  ENGAGEMENT_POINTS,
+  MIN_PEOPLE,
+  MONTHLY_POOL,
+  monthOf,
+  sharePool,
+  type EngagementEvent,
+} from "@shared/economy";
 import {
   collectionItems,
   collections,
   comments,
+  creatorPools,
   creditTransactions,
   engagementEvents,
   payouts,
@@ -715,6 +724,37 @@ class Storage {
       GROUP BY creator ORDER BY creator
     `);
     return result.rows.map((r) => ({ creator: r.creator, score: Number(r.score) }));
+  }
+
+  /**
+   * Shares out the pool of every finished month that hasn't been yet. Runs when someone looks at
+   * their credits, so it needs no scheduled job. The month's row is the lock and the receipt.
+   */
+  async settlePools(now = new Date()): Promise<void> {
+    const current = monthOf(now);
+    if (settledUpTo >= current) return;
+    const due = await db
+      .selectDistinct({ month: engagementEvents.month })
+      .from(engagementEvents)
+      .leftJoin(creatorPools, eq(creatorPools.month, engagementEvents.month))
+      .where(and(lt(engagementEvents.month, current), isNull(creatorPools.month)))
+      .orderBy(asc(engagementEvents.month));
+    for (const { month } of due) {
+      await db.transaction(async (tx) => {
+        const [claimed] = await tx
+          .insert(creatorPools)
+          .values({ month, pool: MONTHLY_POOL })
+          .onConflictDoNothing()
+          .returning();
+        if (!claimed) return;
+        for (const { creator, amount } of sharePool(await this.poolScores(month, tx))) {
+          if (amount === 0) continue;
+          await this.lockCredits(tx, creator);
+          await this.moveCredits(tx, creator, amount, "earning", `Creator pool, ${month}`);
+        }
+      });
+    }
+    settledUpTo = current;
   }
 
   async getPayoutEligibility(userId: string) {
