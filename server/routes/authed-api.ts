@@ -173,3 +173,11 @@ export const apiDashboardAnalytics = () =>
 
 export const apiDashboardPrompts = () =>
   authed("Failed to load your prompts", async (userId) => json(await storage.getPromptsByUserId(userId, true)));
+
+/* ---------- credits and earnings ---------- */
+
+export const apiCreditsBalance = () =>
+  authed("Failed to load balance", async (userId) => {
+    await storage.settlePools();
+    return json({ balance: await storage.getCreditBalance(userId) });
+  });
