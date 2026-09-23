@@ -676,8 +676,8 @@ class Storage {
   }
 
   async getCreditBalance(userId: string): Promise<number> {
-    const [record] = await db.select().from(userCredits).where(eq(userCredits.userId, userId));
-    return record?.balance ?? 0;
+    const [row] = await db.select().from(userCredits).where(eq(userCredits.userId, userId));
+    return row ? row.balance : db.transaction((tx) => this.lockCredits(tx, userId));
   }
 
   async addCredits(userId: string, amount: number, type: string, description: string, stripePaymentId?: string): Promise<CreditTransaction> {
