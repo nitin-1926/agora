@@ -183,3 +183,12 @@ export const apiCreditsBalance = () =>
   });
 
 const PACKS = { starter: 100, pro: 500, power: 1000 } as const;
+
+export const apiCreditsAdd = (body: unknown) =>
+  authed("Failed to add credits", async (userId) => {
+    const { tier } = parseBody(z.object({ tier: z.enum(["starter", "pro", "power"]) }), body);
+    if (!(await storage.claimPack(userId, PACKS[tier], `Beta pack: ${tier}`))) {
+      throw new HttpError(409, "You've already claimed this pack");
+    }
+    return json({ balance: await storage.getCreditBalance(userId) });
+  });
