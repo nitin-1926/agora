@@ -717,7 +717,12 @@ class Storage {
   }
 
   async getCreditHistory(userId: string, limit = 50): Promise<CreditTransaction[]> {
-    return db.select().from(creditTransactions).where(eq(creditTransactions.userId, userId)).orderBy(desc(creditTransactions.createdAt)).limit(limit);
+    return db
+      .select()
+      .from(creditTransactions)
+      .where(eq(creditTransactions.userId, userId))
+      .orderBy(desc(creditTransactions.createdAt), desc(creditTransactions.id))
+      .limit(limit);
   }
 
   async getCreatorEarnings(userId: string): Promise<number> {
