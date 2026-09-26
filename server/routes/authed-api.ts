@@ -195,3 +195,6 @@ export const apiCreditsAdd = (body: unknown) =>
     }
     return json({ balance: await storage.getCreditBalance(userId) });
   });
+
+export const apiPayoutsList = () =>
+  authed("Failed to load payouts", async (userId) => json(await storage.getPayoutsByUserId(userId)));
