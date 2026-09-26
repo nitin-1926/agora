@@ -182,6 +182,9 @@ export const apiCreditsBalance = () =>
     return json({ balance: await storage.getCreditBalance(userId) });
   });
 
+export const apiCreditsHistory = () =>
+  authed("Failed to load credit history", async (userId) => json(await storage.getCreditHistory(userId)));
+
 const PACKS = { starter: 100, pro: 500, power: 1000 } as const;
 
 export const apiCreditsAdd = (body: unknown) =>
