@@ -785,33 +785,29 @@ class Storage {
     settledUpTo = current;
   }
 
+  /* ---------- payouts ---------- */
+
   async getPayoutEligibility(userId: string) {
-    const publishedResult = await db.select({ count: sql<number>`COUNT(*)` }).from(prompts).where(and(eq(prompts.userId, userId), eq(prompts.status, "published")));
-    const publishedCount = Number(publishedResult[0]?.count || 0);
-
-    const starsResult = await db.select({ total: sql<number>`COALESCE(SUM(${prompts.starCount}), 0)` }).from(prompts).where(and(eq(prompts.userId, userId), eq(prompts.status, "published")));
-    const totalStarsCount = Number(starsResult[0]?.total || 0);
-
-    const runsResult = await db.select({ count: sql<number>`COUNT(*)` }).from(promptRuns).innerJoin(prompts, eq(promptRuns.promptId, prompts.id)).where(and(eq(prompts.userId, userId), sql`${promptRuns.userId} != ${userId}`));
-    const runsByOthers = Number(runsResult[0]?.count || 0);
-
-    const user = await this.getUserById(userId);
-    const accountAgeDays = user?.createdAt ? Math.floor((Date.now() - new Date(user.createdAt).getTime()) / (1000 * 60 * 60 * 24)) : 0;
-
-    const totalEarnings = await this.getCreatorEarnings(userId);
-
+    const [stats, [runs], user, earnings] = await Promise.all([
+      this.getUserStats(userId),
+      db
+        .select({ people: sql<number>`COUNT(DISTINCT ${engagementEvents.userId})`.mapWith(Number) })
+        .from(engagementEvents)
+        .innerJoin(prompts, eq(engagementEvents.promptId, prompts.id))
+        .where(and(eq(prompts.userId, userId), eq(engagementEvents.event, "run"))),
+      this.getUserById(userId),
+      this.getCreatorEarnings(userId),
+    ]);
+    const ageDays = user?.createdAt ? Math.floor((Date.now() - user.createdAt.getTime()) / 86_400_000) : 0;
+    const criterion = (required: number, current: number) => ({ required, current, met: current >= required });
     const criteria = {
-      publishedPrompts: { required: 3, current: publishedCount, met: publishedCount >= 3 },
-      totalStars: { required: 50, current: totalStarsCount, met: totalStarsCount >= 50 },
-      promptRunsByOthers: { required: 10, current: runsByOthers, met: runsByOthers >= 10 },
-      accountAge: { required: 7, currentDays: accountAgeDays, met: accountAgeDays >= 7 },
-      totalEarnings: { required: 50, current: totalEarnings, met: totalEarnings >= 50 },
+      publishedPrompts: criterion(3, stats.promptCount),
+      totalStars: criterion(50, stats.totalStars),
+      peopleWhoRan: criterion(10, runs.people),
+      accountAge: { required: 7, currentDays: ageDays, met: ageDays >= 7 },
+      totalEarnings: criterion(50, earnings),
     };
-
-    return {
-      ...criteria,
-      isEligible: criteria.publishedPrompts.met && criteria.totalStars.met && criteria.promptRunsByOthers.met && criteria.accountAge.met && criteria.totalEarnings.met,
-    };
+    return { ...criteria, isEligible: Object.values(criteria).every((c) => c.met) };
   }
 
   async createPayout(userId: string, amount: number): Promise<Payout> {
