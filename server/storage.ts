@@ -725,9 +725,12 @@ class Storage {
       .limit(limit);
   }
 
-  async getCreatorEarnings(userId: string): Promise<number> {
-    const result = await db.select({ total: sql<number>`COALESCE(SUM(${creditTransactions.amount}), 0)` }).from(creditTransactions).where(and(eq(creditTransactions.userId, userId), eq(creditTransactions.type, "earning")));
-    return Number(result[0]?.total || 0);
+  async getCreatorEarnings(userId: string, tx: Tx | typeof db = db): Promise<number> {
+    const [row] = await tx
+      .select({ total: sum(creditTransactions.amount) })
+      .from(creditTransactions)
+      .where(and(eq(creditTransactions.userId, userId), eq(creditTransactions.type, "earning")));
+    return row.total;
   }
 
   /* ---------- creator pool ---------- */
