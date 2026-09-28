@@ -196,5 +196,11 @@ export const apiCreditsAdd = (body: unknown) =>
     return json({ balance: await storage.getCreditBalance(userId) });
   });
 
+export const apiPayoutsEligibility = () =>
+  authed("Failed to load eligibility", async (userId) => {
+    await storage.settlePools();
+    return json(await storage.getPayoutEligibility(userId));
+  });
+
 export const apiPayoutsList = () =>
   authed("Failed to load payouts", async (userId) => json(await storage.getPayoutsByUserId(userId)));
