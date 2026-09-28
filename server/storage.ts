@@ -810,10 +810,20 @@ class Storage {
     return { ...criteria, isEligible: Object.values(criteria).every((c) => c.met) };
   }
 
-  async createPayout(userId: string, amount: number): Promise<Payout> {
-    const [payout] = await db.insert(payouts).values({ userId, amount, status: "pending" }).returning();
-    await this.deductCredits(userId, amount, `Payout request #${payout.id}`);
-    return payout;
+  /** Null when the balance, or what was earned and not yet paid out, doesn't cover it. */
+  async createPayout(userId: string, amount: number): Promise<Payout | null> {
+    return db.transaction(async (tx) => {
+      const balance = await this.lockCredits(tx, userId);
+      const [paid] = await tx
+        .select({ total: sum(payouts.amount) })
+        .from(payouts)
+        .where(and(eq(payouts.userId, userId), ne(payouts.status, "failed")));
+      const earned = await this.getCreatorEarnings(userId, tx);
+      if (amount > balance || amount > earned - paid.total) return null;
+      const [payout] = await tx.insert(payouts).values({ userId, amount, status: "pending" }).returning();
+      await this.moveCredits(tx, userId, -amount, "usage", `Payout request #${payout.id}`);
+      return payout;
+    });
   }
 
   async getPayoutsByUserId(userId: string): Promise<Payout[]> {
