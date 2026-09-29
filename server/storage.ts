@@ -55,6 +55,7 @@ import type {
   PromptCard,
   PromptDetail,
   PublicUser,
+  RunHistoryItem,
   SelfUser,
   TopCreator,
   UserStats,
@@ -641,8 +642,16 @@ class Storage {
     return updated;
   }
 
-  async getRunsByUserId(userId: string, limit = 20, offset = 0): Promise<PromptRun[]> {
-    return db.select().from(promptRuns).where(eq(promptRuns.userId, userId)).orderBy(desc(promptRuns.createdAt)).limit(limit).offset(offset);
+  async getRunsByUserId(userId: string, limit = 20, offset = 0): Promise<RunHistoryItem[]> {
+    const { systemPrompt: _omit, ...columns } = getTableColumns(promptRuns);
+    return db
+      .select({ ...columns, promptTitle: prompts.title })
+      .from(promptRuns)
+      .leftJoin(prompts, and(eq(prompts.id, promptRuns.promptId), readableBy(userId)))
+      .where(eq(promptRuns.userId, userId))
+      .orderBy(desc(promptRuns.createdAt), desc(promptRuns.id))
+      .limit(limit)
+      .offset(offset);
   }
 
   /* ---------- credits ---------- */

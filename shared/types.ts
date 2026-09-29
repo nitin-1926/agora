@@ -1,4 +1,4 @@
-import type { Comment, Prompt } from "./schema";
+import type { Comment, Prompt, PromptRun } from "./schema";
 
 /** The only user fields any other visitor may see. */
 export type PublicUser = {
@@ -56,6 +56,10 @@ export type CommentWithUser = Omit<Comment, "content" | "userId"> & {
   content: string | null;
   userId: string | null;
   user: Author | null;
+};
+
+export type RunHistoryItem = Omit<PromptRun, "systemPrompt"> & {
+  promptTitle: string | null;
 };
 
 export type TopCreator = Author & { bio: string | null; totalStars: number; promptCount: number };
