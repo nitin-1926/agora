@@ -204,3 +204,17 @@ export const apiPayoutsEligibility = () =>
 
 export const apiPayoutsList = () =>
   authed("Failed to load payouts", async (userId) => json(await storage.getPayoutsByUserId(userId)));
+
+export const apiPayoutsRequest = (body: unknown) =>
+  authed("Failed to request payout", async (userId) => {
+    const { amount } = parseBody(
+      z.object({ amount: z.number().int().min(50, "Minimum payout is 50 credits") }),
+      body
+    );
+    if (!(await storage.getPayoutEligibility(userId)).isEligible) {
+      throw new HttpError(403, "You don't meet the payout criteria yet");
+    }
+    const payout = await storage.createPayout(userId, amount);
+    if (!payout) throw new HttpError(402, "That is more than your unpaid earnings");
+    return json(payout);
+  });
