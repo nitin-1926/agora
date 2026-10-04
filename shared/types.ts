@@ -63,3 +63,5 @@ export type RunHistoryItem = Omit<PromptRun, "systemPrompt"> & {
 };
 
 export type TopCreator = Author & { bio: string | null; totalStars: number; promptCount: number };
+
+export type RunScores = { relevance: number; coherence: number; helpfulness: number };
