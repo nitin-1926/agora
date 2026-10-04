@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Collection, Prompt } from "@shared/schema";
-import { HttpError, authed, json, parseBody, requireId } from "../http";
+import { HttpError, authed, json, parseBody, parsePage, requireId } from "../http";
 import { enforceLimit } from "../rate-limit";
 import { isUniqueViolation, storage } from "../storage";
 import { collectionNameSchema, commentSchema, profileSchema } from "./helpers";
@@ -173,6 +173,12 @@ export const apiDashboardAnalytics = () =>
 
 export const apiDashboardPrompts = () =>
   authed("Failed to load your prompts", async (userId) => json(await storage.getPromptsByUserId(userId, true)));
+
+export const apiRunsList = (req: Request) =>
+  authed("Failed to load runs", async (userId) => {
+    const { limit, offset } = parsePage(new URL(req.url).searchParams);
+    return json(await storage.getRunsByUserId(userId, limit, offset));
+  });
 
 /* ---------- credits and earnings ---------- */
 
