@@ -1,3 +1,4 @@
+import type { ProviderId } from "./providers";
 import type { Comment, Prompt, PromptRun } from "./schema";
 
 /** The only user fields any other visitor may see. */
@@ -65,3 +66,5 @@ export type RunHistoryItem = Omit<PromptRun, "systemPrompt"> & {
 export type TopCreator = Author & { bio: string | null; totalStars: number; promptCount: number };
 
 export type RunScores = { relevance: number; coherence: number; helpfulness: number };
+
+export type ModelInfo = { key: string; label: string; provider: ProviderId };

@@ -1,14 +1,67 @@
 "use client";
 
 import Link from "next/link";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { PROVIDERS, type ProviderId } from "@shared/providers";
-import type { RunHistoryItem, RunScores } from "@shared/types";
+import type { ModelInfo, RunHistoryItem, RunScores } from "@shared/types";
 import { Markdown } from "@/components/markdown";
 import { ScoreBar } from "@/components/quality";
+import { EmptyState, Loaded, Page, PageTitle, RowsSkeleton } from "@/components/states";
+import { Button } from "@/components/ui/button";
 import { plural, timeAgo } from "@/lib/display";
+import { apiRequest, keyToUrl } from "@/lib/queryClient";
 
 const LIMIT = 20;
+
+export default function RunHistoryPage() {
+  const { data: models } = useQuery<ModelInfo[]>({ queryKey: ["/api/models"] });
+  const runs = useInfiniteQuery({
+    queryKey: ["/api/runs/pages"],
+    queryFn: ({ pageParam }) => apiRequest<RunHistoryItem[]>("GET", keyToUrl(["/api/runs", { limit: LIMIT, offset: pageParam }])),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => (last.length === LIMIT ? pages.length * LIMIT : undefined),
+  });
+  const labelOf = (key: string) => models?.find((m) => m.key === key)?.label ?? key;
+
+  return (
+    <Page>
+      <PageTitle hint="Everything you've run in the playground. Only you can see it">Run history</PageTitle>
+      <Loaded query={runs} skeleton={<RowsSkeleton rows={5} />}>
+        {({ pages }) => {
+          const all = [...new Map(pages.flat().map((r) => [r.id, r])).values()];
+          return all.length === 0 ? (
+            <EmptyState
+              title="No runs yet"
+              action={
+                <Button asChild>
+                  <Link href="/run">Open the playground</Link>
+                </Button>
+              }
+            />
+          ) : (
+            <>
+              <ul className="divide-y rounded-lg border bg-card">
+                {all.map((run) => (
+                  <li key={run.id}>
+                    <RunItem run={run} model={labelOf(run.model)} />
+                  </li>
+                ))}
+              </ul>
+              {runs.hasNextPage && (
+                <div className="mt-6 text-center">
+                  <Button variant="outline" onClick={() => runs.fetchNextPage()} disabled={runs.isFetchingNextPage}>
+                    {runs.isFetchingNextPage ? "Loading…" : "Load more"}
+                  </Button>
+                </div>
+              )}
+            </>
+          );
+        }}
+      </Loaded>
+    </Page>
+  );
+}
 
 function RunItem({ run, model }: { run: RunHistoryItem; model: string }) {
   const scores = run.scores as RunScores | null;
