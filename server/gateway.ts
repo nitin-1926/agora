@@ -1,3 +1,4 @@
+import { createAnthropic } from "@ai-sdk/anthropic";
 import { APICallError, RetryError, streamText, type LanguageModel } from "ai";
 
 /** The models behind Agora's own AI features, tried in this order until one answers. */
@@ -73,4 +74,19 @@ export async function streamModel(
   if (ending !== "stop" && ending !== "length") throw new Error(`Ended without finishing (${ending})`);
   if (empty) throw new Error("Model returned no text");
   return ending === "length";
+}
+
+/** The shared Cloudflare gateway. It holds the provider keys; Agora only has a token to run requests. */
+function gateway(feature: string) {
+  const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_AI_GATEWAY_TOKEN: token } = process.env;
+  if (!account || !token) throw new Error("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_GATEWAY_TOKEN must be set");
+  return createAnthropic({
+    baseURL: `https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1`,
+    authToken: token,
+    headers: {
+      "cf-aig-gateway-id": "personal",
+      "cf-aig-metadata": JSON.stringify({ project: "agora", feature, environment: process.env.NODE_ENV ?? "development" }),
+      "cf-aig-collect-log-payload": "false",
+    },
+  });
 }
