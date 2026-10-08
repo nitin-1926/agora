@@ -90,3 +90,44 @@ function gateway(feature: string) {
     },
   });
 }
+
+/**
+ * Asks each model in turn until `read` accepts an answer, within `totalMs` for all of them together.
+ * With `write`, text is shown as it arrives, so a model that fails after its first word ends the call:
+ * a second one would continue somebody else's sentence.
+ */
+export async function askGateway<T>(
+  feature: string,
+  { totalMs, signal, ...options }: CallOptions & { totalMs: number },
+  read: (text: string) => T | null,
+  write?: (text: string) => void
+): Promise<T> {
+  const provider = gateway(feature);
+  const deadline = AbortSignal.timeout(totalMs);
+  const stop = signal ? AbortSignal.any([deadline, signal]) : deadline;
+  let failure: unknown;
+  for (const [i, id] of GATEWAY_MODELS.entries()) {
+    const last = i === GATEWAY_MODELS.length - 1;
+    let text = "";
+    try {
+      const cutOff = await streamModel(
+        { model: provider(id), providerOptions: { anthropic: { effort: "low" } }, maxRetries: last ? 2 : 0 },
+        { ...options, signal: stop },
+        (chunk) => {
+          text += chunk;
+          write?.(chunk);
+        }
+      );
+      if (cutOff) throw new Error("Cut off at the length limit");
+      const answer = read(text);
+      if (answer === null) throw new Error("Unusable answer");
+      return answer;
+    } catch (err) {
+      failure = err;
+      if (signal?.aborted) break;
+      console.error(`AI gateway: ${id} failed on ${feature}: ${failureReason(err)}`);
+      if (deadline.aborted || (write && text)) break;
+    }
+  }
+  throw new Error(`AI gateway: ${feature} got no answer`, { cause: failureReason(failure) });
+}
