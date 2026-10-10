@@ -5,6 +5,8 @@ import { enforceLimit } from "../rate-limit";
 import { isUniqueViolation, storage } from "../storage";
 import { collectionNameSchema, commentSchema, profileSchema } from "./helpers";
 
+const DAY = 86_400;
+
 /** Stops one account from flooding the library or pumping a prompt's fork count. */
 const limitWrites = (userId: string, what: string, perHour: number) =>
   enforceLimit(`${what}:${userId}`, perHour, 3600, "That's a lot at once. Wait a while and try again.");
