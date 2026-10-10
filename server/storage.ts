@@ -330,6 +330,21 @@ class Storage {
     });
   }
 
+  /** Stores the score only if the text that was scored is still the current text. */
+  async setPromptQualityScore(scored: Prompt, score: number, rationale: string): Promise<void> {
+    await db
+      .update(prompts)
+      .set({ qualityScore: score, qualityScoreRationale: rationale, qualityScoredAt: new Date() })
+      .where(
+        and(
+          eq(prompts.id, scored.id),
+          eq(prompts.title, scored.title),
+          eq(prompts.description, scored.description),
+          eq(prompts.content, scored.content)
+        )
+      );
+  }
+
   async trackEngagement(
     promptId: number,
     event: "view" | "copy" | "download" | "run" | "share"
