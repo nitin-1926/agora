@@ -36,3 +36,18 @@ async function askJson<S extends z.ZodTypeAny>(
     return null;
   }
 }
+
+const score = z.number().transform((n) => Math.round(Math.min(100, Math.max(0, n))));
+
+export function scorePromptQuality(input: { title: string; description: string; content: string }) {
+  return askJson("score-prompt", z.object({ score, rationale: z.string().max(500).default("") }), {
+    system: `You are a strict prompt-engineering editor. Rate a prompt from 0 to 100:
+- 0-39: vague, unclear, or no better than a search query
+- 40-69: usable but generic, missing constraints or examples
+- 70-89: clear role, task and constraints; reusable across contexts
+- 90-100: exceptional; role, task, format, constraints and examples all present
+Shape: {"score": <int>, "rationale": "<one short sentence>"}`,
+    user: `<title>${input.title}</title>\n<description>${input.description.slice(0, 500)}</description>\n<prompt>\n${input.content.slice(0, 6000)}\n</prompt>`,
+    maxOutputTokens: 2048,
+  });
+}
