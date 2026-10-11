@@ -1,4 +1,6 @@
 import { z } from "zod";
+
+export const MAX_CONTENT = 20_000;
 export const MAX_TAGS = 5;
 
 const tags = z
@@ -19,6 +21,16 @@ const inlineImage = (maxChars: number) =>
     .max(maxChars, "Image is too large")
     .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/, "Upload a JPEG, PNG or WebP image")
     .nullable();
+
+const promptFields = {
+  title: z.string().trim().min(1, "Title is required").max(200),
+  description: z.string().trim().max(300),
+  content: z.string().max(MAX_CONTENT, `Keep it under ${MAX_CONTENT.toLocaleString("en-US")} characters`),
+  type: z.enum(["prompt", "persona", "rules"]),
+  tags,
+  status: z.enum(["draft", "published"]),
+  coverImage: inlineImage(500_000),
+};
 
 export const handleSchema = z
   .string()
