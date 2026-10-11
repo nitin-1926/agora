@@ -1,11 +1,23 @@
+import { after } from "next/server";
 import { z } from "zod";
 import type { Collection, Prompt } from "@shared/schema";
+import { scorePromptQuality } from "../ai";
 import { HttpError, authed, json, parseBody, parsePage, requireId } from "../http";
-import { enforceLimit } from "../rate-limit";
+import { enforceLimit, withinLimit } from "../rate-limit";
 import { isUniqueViolation, storage } from "../storage";
 import { collectionNameSchema, commentSchema, profileSchema } from "./helpers";
 
 const DAY = 86_400;
+
+/** Scores after the response is sent; `after` keeps a serverless instance alive for it. */
+function scoreLater(prompt: Prompt) {
+  after(async () => {
+    if (!prompt.content.trim()) return;
+    if (!(await withinLimit(`score:${prompt.userId}`, 40, DAY))) return;
+    const result = await scorePromptQuality(prompt);
+    if (result) await storage.setPromptQualityScore(prompt, result.score, result.rationale);
+  });
+}
 
 /** Stops one account from flooding the library or pumping a prompt's fork count. */
 const limitWrites = (userId: string, what: string, perHour: number) =>
