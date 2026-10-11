@@ -32,6 +32,16 @@ const promptFields = {
   coverImage: inlineImage(500_000),
 };
 
+export const createPromptSchema = z.object({
+  ...promptFields,
+  description: promptFields.description.default(""),
+  content: promptFields.content.default(""),
+  type: promptFields.type.default("prompt"),
+  tags: tags.default([]),
+  status: promptFields.status.default("draft"),
+  coverImage: promptFields.coverImage.optional(),
+});
+
 export const handleSchema = z
   .string()
   .trim()
