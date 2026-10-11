@@ -1,4 +1,16 @@
 import { z } from "zod";
+export const MAX_TAGS = 5;
+
+const tags = z
+  .array(
+    z
+      .string()
+      .max(50)
+      .transform((t) => t.toLowerCase().replace(/<[^>]*>/g, "").trim())
+      .pipe(z.string().min(1))
+  )
+  .transform((t) => [...new Set(t)])
+  .pipe(z.array(z.string()).max(MAX_TAGS, `Use at most ${MAX_TAGS} tags`));
 
 /** An image the browser has already resized, stored inline. */
 const inlineImage = (maxChars: number) =>
