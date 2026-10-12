@@ -5,7 +5,7 @@ import { scorePromptQuality } from "../ai";
 import { HttpError, authed, json, parseBody, parsePage, requireId } from "../http";
 import { enforceLimit, withinLimit } from "../rate-limit";
 import { isUniqueViolation, storage } from "../storage";
-import { collectionNameSchema, commentSchema, profileSchema } from "./helpers";
+import { collectionNameSchema, commentSchema, createPromptSchema, profileSchema } from "./helpers";
 
 const DAY = 86_400;
 
@@ -42,6 +42,14 @@ async function ownCollection(idParam: string, userId: string): Promise<Collectio
 }
 
 const withoutCover = ({ coverImage: _omit, ...prompt }: Prompt) => prompt;
+
+/* ---------- prompts ---------- */
+
+function requirePublishable({ status, content, description }: Prompt | z.output<typeof createPromptSchema>) {
+  if (status !== "published") return;
+  if (!content.trim()) throw new HttpError(400, "Add some content before publishing");
+  if (!description.trim()) throw new HttpError(400, "Add a description before publishing");
+}
 
 export const apiPromptDelete = (idParam: string) =>
   authed("Failed to delete prompt", async (userId) => {
