@@ -271,10 +271,10 @@ class Storage {
   }
 
   async createPrompt(prompt: InsertPrompt): Promise<Prompt> {
-    const [created] = await db.insert(prompts).values({
-      ...prompt,
-      publishedAt: prompt.status === "published" ? new Date() : null,
-    }).returning();
+    const [created] = await db
+      .insert(prompts)
+      .values({ ...prompt, publishedAt: prompt.status === "published" ? new Date() : null })
+      .returning();
     return created;
   }
 
