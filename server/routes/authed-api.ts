@@ -4,7 +4,7 @@ import type { Collection, Prompt } from "@shared/schema";
 import { scorePromptQuality } from "../ai";
 import { HttpError, authed, json, parseBody, parsePage, requireId } from "../http";
 import { enforceLimit, withinLimit } from "../rate-limit";
-import { isUniqueViolation, storage } from "../storage";
+import { isUniqueViolation, slugify, storage } from "../storage";
 import { collectionNameSchema, commentSchema, createPromptSchema, profileSchema } from "./helpers";
 
 const DAY = 86_400;
@@ -50,6 +50,17 @@ function requirePublishable({ status, content, description }: Prompt | z.output<
   if (!content.trim()) throw new HttpError(400, "Add some content before publishing");
   if (!description.trim()) throw new HttpError(400, "Add a description before publishing");
 }
+
+export const apiPromptCreate = (body: unknown) =>
+  authed("Failed to create prompt", async (userId) => {
+    const data = parseBody(createPromptSchema, body);
+    requirePublishable(data);
+    const slug = `${slugify(data.title)}-${Date.now().toString(36)}`;
+    await limitWrites(userId, "prompt", 40);
+    const prompt = await storage.createPrompt({ ...data, userId, slug });
+    if (prompt.status === "published") scoreLater(prompt);
+    return json(withoutCover(prompt), 201);
+  });
 
 export const apiPromptDelete = (idParam: string) =>
   authed("Failed to delete prompt", async (userId) => {
