@@ -279,14 +279,17 @@ class Storage {
   }
 
   async updatePrompt(id: number, data: Partial<InsertPrompt>): Promise<Prompt | undefined> {
-    const updateData: any = { ...data, updatedAt: new Date() };
-    if (data.status === "published") {
-      const existing = await this.getPromptById(id);
-      if (existing && !existing.publishedAt) {
-        updateData.publishedAt = new Date();
-      }
-    }
-    const [updated] = await db.update(prompts).set(updateData).where(eq(prompts.id, id)).returning();
+    const [updated] = await db
+      .update(prompts)
+      .set({
+        ...data,
+        updatedAt: new Date(),
+        ...(data.status === "published" && {
+          publishedAt: sql`COALESCE(${prompts.publishedAt}, NOW() AT TIME ZONE 'utc')`,
+        }),
+      })
+      .where(eq(prompts.id, id))
+      .returning();
     return updated;
   }
 
