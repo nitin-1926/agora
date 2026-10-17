@@ -42,6 +42,8 @@ export const createPromptSchema = z.object({
   coverImage: promptFields.coverImage.optional(),
 });
 
+export const updatePromptSchema = z.object(promptFields).partial();
+
 export const handleSchema = z
   .string()
   .trim()

@@ -5,7 +5,13 @@ import { scorePromptQuality } from "../ai";
 import { HttpError, authed, json, parseBody, parsePage, requireId } from "../http";
 import { enforceLimit, withinLimit } from "../rate-limit";
 import { isUniqueViolation, slugify, storage } from "../storage";
-import { collectionNameSchema, commentSchema, createPromptSchema, profileSchema } from "./helpers";
+import {
+  collectionNameSchema,
+  commentSchema,
+  createPromptSchema,
+  profileSchema,
+  updatePromptSchema,
+} from "./helpers";
 
 const DAY = 86_400;
 
@@ -60,6 +66,25 @@ export const apiPromptCreate = (body: unknown) =>
     const prompt = await storage.createPrompt({ ...data, userId, slug });
     if (prompt.status === "published") scoreLater(prompt);
     return json(withoutCover(prompt), 201);
+  });
+
+export const apiPromptPatch = (idParam: string, body: unknown) =>
+  authed("Failed to update prompt", async (userId) => {
+    const before = await ownPrompt(idParam, userId);
+    const data = parseBody(updatePromptSchema, body);
+    const next = { ...before, ...data };
+    requirePublishable(next);
+    const rewritten =
+      next.content !== before.content ||
+      next.title !== before.title ||
+      next.description !== before.description;
+    const updated = await storage.updatePrompt(before.id, {
+      ...data,
+      ...(rewritten && { qualityScore: null, qualityScoreRationale: null, qualityScoredAt: null }),
+    });
+    if (!updated) throw new HttpError(404, "Not found");
+    if (updated.status === "published" && updated.qualityScore === null) scoreLater(updated);
+    return json(withoutCover(updated));
   });
 
 export const apiPromptDelete = (idParam: string) =>
