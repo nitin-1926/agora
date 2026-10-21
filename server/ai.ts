@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { askGateway, type CallOptions } from "./gateway";
 
+/** Long drafts take a while to rewrite in full. */
+const ENHANCE_TOTAL_MS = 120_000;
+
+/** Throws when the rewrite is incomplete, including after part of it was written. */
+export function streamEnhance(options: CallOptions, write: (text: string) => void): Promise<string> {
+  return askGateway("enhance", { ...options, totalMs: ENHANCE_TOTAL_MS }, (text) => text.trim() || null, write);
+}
+
 /** Pulls the JSON out of a reply that may wrap it in prose or a code fence. Null if it doesn't fit. */
 export function parseJsonReply<S extends z.ZodTypeAny>(schema: S, raw: string): z.output<S> | null {
   const match = raw.match(/[[{][\s\S]*[\]}]/);
