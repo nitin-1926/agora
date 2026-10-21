@@ -714,13 +714,13 @@ class Storage {
     return tx;
   }
 
+  /** Returns false, and changes nothing, when the balance is too low. */
   async deductCredits(userId: string, amount: number, description: string): Promise<boolean> {
-    await this.ensureUserCredits(userId);
-    const balance = await this.getCreditBalance(userId);
-    if (balance < amount) return false;
-    await db.update(userCredits).set({ balance: sql`${userCredits.balance} - ${amount}`, updatedAt: new Date() }).where(eq(userCredits.userId, userId));
-    await db.insert(creditTransactions).values({ userId, type: "usage", amount: -amount, description });
-    return true;
+    return db.transaction(async (tx) => {
+      if ((await this.lockCredits(tx, userId)) < amount) return false;
+      await this.moveCredits(tx, userId, -amount, "usage", description);
+      return true;
+    });
   }
 
   /** Beta packs are free, so each account gets each pack once. */
