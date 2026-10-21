@@ -1,5 +1,7 @@
+import { z } from "zod";
 import { HttpError } from "../http";
 import { storage } from "../storage";
+import { MAX_CONTENT } from "./helpers";
 
 const DAY = 86_400;
 
@@ -17,3 +19,8 @@ const KINDS = {
   persona: "agent persona. Improve its role, behaviour rules, structure and handling of edge cases",
   rules: "rules file for an AI coding agent. Make each rule specific, checkable and free of overlap",
 } as const;
+
+const enhanceSchema = z.object({
+  content: z.string().trim().min(1, "Write something to enhance first").max(MAX_CONTENT),
+  type: z.enum(["prompt", "persona", "rules"]).default("prompt"),
+});
