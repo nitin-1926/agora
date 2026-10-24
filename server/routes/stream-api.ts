@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { HttpError } from "../http";
+import { ENHANCE_COST } from "@shared/economy";
+import { streamEnhance } from "../ai";
+import { failureReason } from "../gateway";
+import { HttpError, authed, parseBody, sseStream } from "../http";
+import { enforceLimit } from "../rate-limit";
 import { storage } from "../storage";
 import { MAX_CONTENT } from "./helpers";
 
@@ -24,3 +28,38 @@ const enhanceSchema = z.object({
   content: z.string().trim().min(1, "Write something to enhance first").max(MAX_CONTENT),
   type: z.enum(["prompt", "persona", "rules"]).default("prompt"),
 });
+
+export const apiEnhance = (body: unknown) =>
+  authed("Failed to enhance", async (userId) => {
+    const { content, type } = parseBody(enhanceSchema, body);
+    await enforceLimit(`enhance:${userId}`, 20, DAY, "You've used today's 20 enhancements. Try again tomorrow.");
+    await charge(userId, ENHANCE_COST, "Enhance");
+    return sseStream(async (write, signal) => {
+      let started = false;
+      try {
+        await streamEnhance(
+          {
+            system: `You are an expert prompt engineer. Rewrite the user's ${KINDS[type]}. Keep the original intent and language. Return only the rewritten text, with no preamble and no code fence.`,
+            user: content,
+            maxOutputTokens: 16_384,
+            signal,
+          },
+          (text) => {
+            started = true;
+            write({ content: text });
+          }
+        );
+        write({ done: true });
+      } catch (err) {
+        // Stopping a rewrite that was already arriving still counts as using it.
+        if (signal.aborted && started) return;
+        if (!signal.aborted) console.error("Enhance failed:", failureReason(err));
+        await storage.addCredits(userId, ENHANCE_COST, "refund", "Refund: Enhance");
+        write({
+          error: started
+            ? "The rewrite was interrupted. Your text is unchanged and the credit was returned."
+            : "Enhance isn't available right now. Your text is unchanged and the credit was returned.",
+        });
+      }
+    });
+  });
