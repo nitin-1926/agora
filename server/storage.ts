@@ -707,11 +707,11 @@ class Storage {
     return row ? row.balance : db.transaction((tx) => this.lockCredits(tx, userId));
   }
 
-  async addCredits(userId: string, amount: number, type: string, description: string, stripePaymentId?: string): Promise<CreditTransaction> {
-    await this.ensureUserCredits(userId);
-    await db.update(userCredits).set({ balance: sql`${userCredits.balance} + ${amount}`, updatedAt: new Date() }).where(eq(userCredits.userId, userId));
-    const [tx] = await db.insert(creditTransactions).values({ userId, type, amount, description, stripePaymentId: stripePaymentId || null }).returning();
-    return tx;
+  async addCredits(userId: string, amount: number, type: string, description: string): Promise<void> {
+    await db.transaction(async (tx) => {
+      await this.lockCredits(tx, userId);
+      await this.moveCredits(tx, userId, amount, type, description);
+    });
   }
 
   /** Returns false, and changes nothing, when the balance is too low. */
