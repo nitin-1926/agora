@@ -1,11 +1,15 @@
 "use client";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ImagePlus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { type PromptType } from "@/lib/display";
 import { fitImage } from "@/lib/image";
 
 const MAX_CONTENT = 20_000;
+const MAX_TAGS = 5;
 
 const PLACEHOLDERS: Record<PromptType, string> = {
   prompt: "Write a {{tone}} product update about {{feature}}.\n\nInclude:\n- what changed\n- who it helps",
@@ -46,5 +50,65 @@ function CoverButtons({ hasCover, onChange }: { hasCover: boolean; onChange: (co
         </Button>
       )}
     </div>
+  );
+}
+
+function TagInput({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) => void }) {
+  const [text, setText] = useState("");
+  const { data: known = [] } = useQuery<{ tag: string }[]>({ queryKey: ["/api/tags"] });
+  const full = tags.length >= MAX_TAGS;
+
+  function add() {
+    const tag = text.trim().toLowerCase();
+    if (tag && !tags.includes(tag) && !full) onChange([...tags, tag]);
+    setText("");
+  }
+
+  return (
+    <Field label="Tags" hint={full ? `That's the limit of ${MAX_TAGS}` : `Press Enter after each one, up to ${MAX_TAGS}`}>
+      {(p) => (
+        <>
+          {tags.length > 0 && (
+            <ul className="mb-2 flex flex-wrap gap-1.5">
+              {tags.map((tag) => (
+                <li key={tag} className="flex items-center gap-1 rounded border bg-card py-0.5 pl-2 pr-0.5 text-xs">
+                  {tag}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${tag}`}
+                    onClick={() => onChange(tags.filter((t) => t !== tag))}
+                    className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Input
+            {...p}
+            list="known-tags"
+            value={text}
+            maxLength={50}
+            disabled={full}
+            onChange={(e) => setText(e.target.value)}
+            onBlur={add}
+            onKeyDown={(e) => {
+              if ((e.key === "Enter" && !e.nativeEvent.isComposing) || e.key === ",") {
+                e.preventDefault();
+                add();
+              }
+            }}
+          />
+          <datalist id="known-tags">
+            {known
+              .filter(({ tag }) => !tags.includes(tag))
+              .map(({ tag }) => (
+                <option key={tag} value={tag} />
+              ))}
+          </datalist>
+        </>
+      )}
+    </Field>
   );
 }
