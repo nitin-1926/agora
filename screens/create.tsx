@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ImagePlus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -111,4 +111,26 @@ function TagInput({ tags, onChange }: { tags: string[]; onChange: (tags: string[
       )}
     </Field>
   );
+}
+
+/** Asks before unsaved work is lost to a closed tab or a link. */
+function useLeaveWarning(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    const onClick = (e: MouseEvent) => {
+      const link = (e.target as Element).closest?.("a[href]");
+      if (!link || link.getAttribute("target") === "_blank" || e.metaKey || e.ctrlKey) return;
+      if (!window.confirm("Leave without saving? Your changes will be lost.")) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", onUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [active]);
 }
