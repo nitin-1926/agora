@@ -1,5 +1,10 @@
 const VARIABLE = /\{\{\s*([\w][\w .-]{0,60}?)\s*\}\}/g;
 
+/** Names inside `{{…}}`, in order of first appearance. */
+export function extractVariables(text: string): string[] {
+  return [...new Set([...text.matchAll(VARIABLE)].map((m) => m[1]))];
+}
+
 /** Cuts text into runs, marking which ones are `{{variables}}`. */
 export function splitVariables(text: string): { text: string; variable: boolean }[] {
   const parts: { text: string; variable: boolean }[] = [];
