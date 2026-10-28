@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { RunScores } from "@shared/types";
 import { askGateway, type CallOptions } from "./gateway";
 
 /** Long drafts take a while to rewrite in full. */
@@ -46,6 +47,17 @@ async function askJson<S extends z.ZodTypeAny>(
 }
 
 const score = z.number().transform((n) => Math.round(Math.min(100, Math.max(0, n))));
+
+export const runScoresSchema = z.object({ relevance: score, coherence: score, helpfulness: score });
+
+export function scoreOutput(input: string, output: string, signal?: AbortSignal): Promise<RunScores | null> {
+  return askJson("score-run", runScoresSchema, {
+    system: `Score an AI response from 0 to 100 on three dimensions. Shape: {"relevance": <int>, "coherence": <int>, "helpfulness": <int>}`,
+    user: `<request>\n${input.slice(0, 1000)}\n</request>\n<response>\n${output.slice(0, 4000)}\n</response>`,
+    maxOutputTokens: 2048,
+    signal,
+  });
+}
 
 export function scorePromptQuality(input: { title: string; description: string; content: string }) {
   return askJson("score-prompt", z.object({ score, rationale: z.string().max(500).default("") }), {
