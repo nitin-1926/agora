@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { RunScores } from "@shared/types";
+import type { RankedOutput, RunScores } from "@shared/types";
 import { askGateway, type CallOptions } from "./gateway";
 
 /** Long drafts take a while to rewrite in full. */
@@ -57,6 +57,31 @@ export function scoreOutput(input: string, output: string, signal?: AbortSignal)
     maxOutputTokens: 2048,
     signal,
   });
+}
+
+/** Ranks several outputs for the same request. Entries for unknown keys are dropped. */
+export async function rankOutputs(
+  input: string,
+  outputs: { key: string; output: string }[],
+  signal?: AbortSignal
+): Promise<RankedOutput[] | null> {
+  const ranked = await askJson(
+    "rank-runs",
+    z.array(z.object({ index: z.number().int(), overall: score, reasoning: z.string() })),
+    {
+      system: `Compare AI outputs written for the same request. Score each and give one plain sentence of reasoning. The reader sees the sentence under that output, so write "This answer…" and never mention an index or number. Shape: [{"index": <int>, "overall": <0-100>, "reasoning": "<sentence>"}]`,
+      user: `<request>\n${input.slice(0, 1000)}\n</request>\n${outputs
+        .map((o, i) => `<output index="${i}">\n${o.output.slice(0, 2500)}\n</output>`)
+        .join("\n")}`,
+      maxOutputTokens: 4096,
+      signal,
+    }
+  );
+  if (!ranked) return null;
+  return ranked
+    .filter((r) => outputs[r.index])
+    .sort((a, b) => b.overall - a.overall)
+    .map((r, i) => ({ key: outputs[r.index].key, rank: i + 1, overall: r.overall, reasoning: r.reasoning }));
 }
 
 export function scorePromptQuality(input: { title: string; description: string; content: string }) {

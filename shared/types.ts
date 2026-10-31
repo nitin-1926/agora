@@ -66,5 +66,6 @@ export type RunHistoryItem = Omit<PromptRun, "systemPrompt"> & {
 export type TopCreator = Author & { bio: string | null; totalStars: number; promptCount: number };
 
 export type RunScores = { relevance: number; coherence: number; helpfulness: number };
+export type RankedOutput = { key: string; rank: number; overall: number; reasoning: string };
 
 export type ModelInfo = { key: string; label: string; provider: ProviderId };
