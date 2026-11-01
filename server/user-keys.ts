@@ -1,7 +1,9 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { ProviderId } from "@shared/providers";
 import { userApiKeys } from "@shared/schema";
+import type { SavedKey } from "@shared/types";
+import { db } from "./db";
 import { HttpError } from "./http";
 
 const IV_BYTES = 12;
@@ -36,3 +38,12 @@ export function unseal(sealed: string, owner: string): string {
 const ownerOf = (userId: string, provider: ProviderId) => `${userId}:${provider}`;
 const mine = (userId: string, provider: ProviderId) =>
   and(eq(userApiKeys.userId, userId), eq(userApiKeys.provider, provider));
+
+export async function listKeys(userId: string): Promise<SavedKey[]> {
+  const rows = await db
+    .select({ provider: userApiKeys.provider, lastFour: userApiKeys.lastFour, updatedAt: userApiKeys.updatedAt })
+    .from(userApiKeys)
+    .where(eq(userApiKeys.userId, userId))
+    .orderBy(asc(userApiKeys.provider));
+  return rows as SavedKey[];
+}
