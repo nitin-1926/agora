@@ -1,4 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import type { ProviderId } from "@shared/providers";
+import { userApiKeys } from "@shared/schema";
 import { HttpError } from "./http";
 
 const IV_BYTES = 12;
@@ -29,3 +32,7 @@ export function unseal(sealed: string, owner: string): string {
     .setAuthTag(raw.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
   return Buffer.concat([decipher.update(raw.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]).toString("utf8");
 }
+
+const ownerOf = (userId: string, provider: ProviderId) => `${userId}:${provider}`;
+const mine = (userId: string, provider: ProviderId) =>
+  and(eq(userApiKeys.userId, userId), eq(userApiKeys.provider, provider));

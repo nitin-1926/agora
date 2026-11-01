@@ -69,3 +69,6 @@ export type RunScores = { relevance: number; coherence: number; helpfulness: num
 export type RankedOutput = { key: string; rank: number; overall: number; reasoning: string };
 
 export type ModelInfo = { key: string; label: string; provider: ProviderId };
+
+/** A saved key, without the key. */
+export type SavedKey = { provider: ProviderId; lastFour: string; updatedAt: Date | string };
