@@ -5,6 +5,7 @@ import { scorePromptQuality } from "../ai";
 import { HttpError, authed, json, parseBody, parsePage, requireId } from "../http";
 import { enforceLimit, withinLimit } from "../rate-limit";
 import { isUniqueViolation, slugify, storage } from "../storage";
+import { listKeys } from "../user-keys";
 import {
   collectionNameSchema,
   commentSchema,
@@ -237,6 +238,8 @@ export const apiRunsList = (req: Request) =>
     const { limit, offset } = parsePage(new URL(req.url).searchParams);
     return json(await storage.getRunsByUserId(userId, limit, offset));
   });
+
+export const apiKeysList = () => authed("Failed to load API keys", async (userId) => json(await listKeys(userId)));
 
 /* ---------- credits and earnings ---------- */
 
