@@ -47,3 +47,11 @@ export async function listKeys(userId: string): Promise<SavedKey[]> {
     .orderBy(asc(userApiKeys.provider));
   return rows as SavedKey[];
 }
+
+export async function saveKey(userId: string, provider: ProviderId, key: string): Promise<void> {
+  const row = { sealedKey: seal(key, ownerOf(userId, provider)), lastFour: key.slice(-4), updatedAt: new Date() };
+  await db
+    .insert(userApiKeys)
+    .values({ userId, provider, ...row })
+    .onConflictDoUpdate({ target: [userApiKeys.userId, userApiKeys.provider], set: row });
+}
