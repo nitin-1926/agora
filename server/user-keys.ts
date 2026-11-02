@@ -55,3 +55,20 @@ export async function saveKey(userId: string, provider: ProviderId, key: string)
     .values({ userId, provider, ...row })
     .onConflictDoUpdate({ target: [userApiKeys.userId, userApiKeys.provider], set: row });
 }
+
+export async function removeKey(userId: string, provider: ProviderId): Promise<void> {
+  await db.delete(userApiKeys).where(mine(userId, provider));
+}
+
+/** Null when there is no key, or it was sealed with a secret this server no longer has. */
+export async function readKey(userId: string, provider: ProviderId): Promise<string | null> {
+  const [row] = await db.select().from(userApiKeys).where(mine(userId, provider));
+  if (!row) return null;
+  try {
+    return unseal(row.sealedKey, ownerOf(userId, provider));
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    console.error(`A saved ${provider} key couldn't be decrypted. Has API_KEY_SECRET changed?`);
+    return null;
+  }
+}
