@@ -1,12 +1,13 @@
 import { after } from "next/server";
 import { z } from "zod";
-import { PROVIDER_IDS } from "@shared/providers";
+import { PROVIDERS, PROVIDER_IDS } from "@shared/providers";
 import type { Collection, Prompt } from "@shared/schema";
 import { scorePromptQuality } from "../ai";
 import { HttpError, authed, json, parseBody, parsePage, requireId } from "../http";
+import { keyIsAccepted } from "../playground";
 import { enforceLimit, withinLimit } from "../rate-limit";
 import { isUniqueViolation, slugify, storage } from "../storage";
-import { listKeys } from "../user-keys";
+import { listKeys, saveKey } from "../user-keys";
 import {
   collectionNameSchema,
   commentSchema,
@@ -254,6 +255,20 @@ const keySchema = z.object({
 });
 
 export const apiKeysList = () => authed("Failed to load API keys", async (userId) => json(await listKeys(userId)));
+
+export const apiKeySave = (body: unknown) =>
+  authed("Failed to save the API key", async (userId) => {
+    const parsed = keySchema.safeParse(body);
+    // Not `parseBody`: nothing about a rejected key goes back out.
+    if (!parsed.success) throw new HttpError(400, "That doesn't look like an API key");
+    const { provider, key } = parsed.data;
+    await limitWrites(userId, "key", 20);
+    if (!(await keyIsAccepted(provider, key))) {
+      throw new HttpError(400, `${PROVIDERS[provider].label} doesn't accept this key`);
+    }
+    await saveKey(userId, provider, key);
+    return json(await listKeys(userId));
+  });
 
 /* ---------- credits and earnings ---------- */
 
