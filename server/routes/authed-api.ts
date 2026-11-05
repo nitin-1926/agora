@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { z } from "zod";
+import { PROVIDER_IDS } from "@shared/providers";
 import type { Collection, Prompt } from "@shared/schema";
 import { scorePromptQuality } from "../ai";
 import { HttpError, authed, json, parseBody, parsePage, requireId } from "../http";
@@ -238,6 +239,19 @@ export const apiRunsList = (req: Request) =>
     const { limit, offset } = parsePage(new URL(req.url).searchParams);
     return json(await storage.getRunsByUserId(userId, limit, offset));
   });
+
+/* ---------- API keys ---------- */
+
+const providerSchema = z.enum(PROVIDER_IDS);
+
+/** Printable ASCII only: the key goes into a request header. */
+const keySchema = z.object({
+  provider: providerSchema,
+  key: z
+    .string()
+    .trim()
+    .regex(/^[\x21-\x7e]{20,300}$/, "That doesn't look like an API key"),
+});
 
 export const apiKeysList = () => authed("Failed to load API keys", async (userId) => json(await listKeys(userId)));
 
