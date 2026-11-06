@@ -7,7 +7,7 @@ import { HttpError, authed, json, parseBody, parsePage, requireId } from "../htt
 import { keyIsAccepted } from "../playground";
 import { enforceLimit, withinLimit } from "../rate-limit";
 import { isUniqueViolation, slugify, storage } from "../storage";
-import { listKeys, saveKey } from "../user-keys";
+import { listKeys, removeKey, saveKey } from "../user-keys";
 import {
   collectionNameSchema,
   commentSchema,
@@ -267,6 +267,14 @@ export const apiKeySave = (body: unknown) =>
       throw new HttpError(400, `${PROVIDERS[provider].label} doesn't accept this key`);
     }
     await saveKey(userId, provider, key);
+    return json(await listKeys(userId));
+  });
+
+export const apiKeyDelete = (provider: string) =>
+  authed("Failed to remove the API key", async (userId) => {
+    const parsed = providerSchema.safeParse(provider);
+    if (!parsed.success) throw new HttpError(404, "Not found");
+    await removeKey(userId, parsed.data);
     return json(await listKeys(userId));
   });
 
