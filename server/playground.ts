@@ -1,4 +1,5 @@
 import type { ProviderId } from "@shared/providers";
+import type { ModelInfo } from "@shared/types";
 
 /**
  * Models people can run prompts on with their own key, by provider model id.
@@ -14,6 +15,18 @@ const MODELS = {
   "gpt-6.1-terra": { label: "GPT-6.1 Terra", provider: "openai", effort: "low" },
   "gpt-6.2-sol": { label: "GPT-6.2 Sol", provider: "openai", effort: "low" },
 } as const satisfies Record<string, { label: string; provider: ProviderId; effort: string }>;
+
+export type ModelKey = keyof typeof MODELS;
+
+export const isModelKey = (key: string): key is ModelKey => Object.hasOwn(MODELS, key);
+
+export const modelInfo = (key: ModelKey): ModelInfo => ({
+  key,
+  label: MODELS[key].label,
+  provider: MODELS[key].provider,
+});
+
+export const allModels = () => (Object.keys(MODELS) as ModelKey[]).map(modelInfo);
 
 const KEY_CHECKS: Record<ProviderId, (key: string) => [url: string, headers: Record<string, string>]> = {
   anthropic: (key) => ["https://api.anthropic.com/v1/models", { "x-api-key": key, "anthropic-version": "2023-06-01" }],
