@@ -1,5 +1,20 @@
 import type { ProviderId } from "@shared/providers";
 
+/**
+ * Models people can run prompts on with their own key, by provider model id.
+ * Checked against the providers' model pages on 2026-12-28. Low effort: runs are short and the reader is waiting.
+ */
+const MODELS = {
+  "claude-haiku-5-5": { label: "Claude Haiku 5.5", provider: "anthropic", effort: "low" },
+  "claude-sonnet-5-6": { label: "Claude Sonnet 5.6", provider: "anthropic", effort: "low" },
+  "claude-opus-5-6": { label: "Claude Opus 5.6", provider: "anthropic", effort: "low" },
+  "gemini-3.5-flash-lite": { label: "Gemini 3.5 Flash-Lite", provider: "google", effort: "minimal" },
+  "gemini-3.8-flash": { label: "Gemini 3.8 Flash", provider: "google", effort: "low" },
+  "gpt-6-luna": { label: "GPT-6 Luna", provider: "openai", effort: "none" },
+  "gpt-6.1-terra": { label: "GPT-6.1 Terra", provider: "openai", effort: "low" },
+  "gpt-6.2-sol": { label: "GPT-6.2 Sol", provider: "openai", effort: "low" },
+} as const satisfies Record<string, { label: string; provider: ProviderId; effort: string }>;
+
 const KEY_CHECKS: Record<ProviderId, (key: string) => [url: string, headers: Record<string, string>]> = {
   anthropic: (key) => ["https://api.anthropic.com/v1/models", { "x-api-key": key, "anthropic-version": "2023-06-01" }],
   google: (key) => ["https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", { "x-goog-api-key": key }],
