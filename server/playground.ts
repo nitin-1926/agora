@@ -1,5 +1,9 @@
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createOpenAI } from "@ai-sdk/openai";
 import type { ProviderId } from "@shared/providers";
 import type { ModelInfo } from "@shared/types";
+import { type ModelCall } from "./gateway";
 
 /**
  * Models people can run prompts on with their own key, by provider model id.
@@ -27,6 +31,32 @@ export const modelInfo = (key: ModelKey): ModelInfo => ({
 });
 
 export const allModels = () => (Object.keys(MODELS) as ModelKey[]).map(modelInfo);
+
+const FIRST_WORD_MS = 30_000;
+const TOTAL_MS = 120_000;
+
+/** Addresses are fixed here so no environment variable can send someone's key elsewhere. */
+export function modelWithKey(key: ModelKey, apiKey: string): ModelCall {
+  const { provider, effort } = MODELS[key];
+  switch (provider) {
+    case "anthropic":
+      return {
+        model: createAnthropic({ apiKey, baseURL: "https://api.anthropic.com/v1" })(key),
+        providerOptions: { anthropic: { effort } },
+      };
+    case "google":
+      return {
+        model: createGoogleGenerativeAI({ apiKey, baseURL: "https://generativelanguage.googleapis.com/v1beta" })(key),
+        providerOptions: { google: { thinkingConfig: { thinkingLevel: effort } } },
+      };
+    case "openai":
+      return {
+        model: createOpenAI({ apiKey, baseURL: "https://api.openai.com/v1" })(key),
+        // forceReasoning: this SDK version doesn't recognise these ids as reasoning models.
+        providerOptions: { openai: { reasoningEffort: effort, forceReasoning: true } },
+      };
+  }
+}
 
 const KEY_CHECKS: Record<ProviderId, (key: string) => [url: string, headers: Record<string, string>]> = {
   anthropic: (key) => ["https://api.anthropic.com/v1/models", { "x-api-key": key, "anthropic-version": "2023-06-01" }],
