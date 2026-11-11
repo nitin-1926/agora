@@ -3,7 +3,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import type { ProviderId } from "@shared/providers";
 import type { ModelInfo } from "@shared/types";
-import { type ModelCall } from "./gateway";
+import { streamModel, type CallOptions, type ModelCall } from "./gateway";
 
 /**
  * Models people can run prompts on with their own key, by provider model id.
@@ -56,6 +56,13 @@ export function modelWithKey(key: ModelKey, apiKey: string): ModelCall {
         providerOptions: { openai: { reasoningEffort: effort, forceReasoning: true } },
       };
   }
+}
+
+/** Runs the model the visitor picked. No stand-in from another provider: that would mislabel the result. */
+export function streamRun(key: ModelKey, apiKey: string, options: CallOptions, write: (text: string) => void) {
+  const deadline = AbortSignal.timeout(TOTAL_MS);
+  const signal = options.signal ? AbortSignal.any([deadline, options.signal]) : deadline;
+  return streamModel(modelWithKey(key, apiKey), { ...options, signal }, write, FIRST_WORD_MS);
 }
 
 const KEY_CHECKS: Record<ProviderId, (key: string) => [url: string, headers: Record<string, string>]> = {
