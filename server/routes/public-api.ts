@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getOptionalUserId } from "@/lib/get-session";
 import { ensureHandle } from "../auth-users";
 import { HttpError, clientIp, dataUrlImage, handle, json, parseBody, parsePage, requireId } from "../http";
+import { allModels } from "../playground";
 import { withinLimit } from "../rate-limit";
 import { storage } from "../storage";
 
@@ -27,6 +28,8 @@ export const apiTags = () => handle("Failed to load tags", async () => json(awai
 
 export const apiCreatorsTop = () =>
   handle("Failed to load creators", async () => json(await storage.getTopCreators()));
+
+export const apiModels = () => handle("Failed to load models", async () => json(allModels()));
 
 export const apiPromptGet = (idParam: string) =>
   handle("Failed to load prompt", async () => {
