@@ -8,6 +8,7 @@ import { storage } from "../storage";
 import { MAX_CONTENT } from "./helpers";
 
 const DAY = 86_400;
+const MAX_CONTEXT = 60_000;
 
 /** Takes the credits up front, so parallel requests can't spend the same ones twice. */
 async function charge(userId: string, cost: number, what: string) {
@@ -63,3 +64,26 @@ export const apiEnhance = (body: unknown) =>
       }
     });
   });
+
+/* ---------- run ---------- */
+
+const runSchema = z
+  .object({
+    promptIds: z
+      .array(z.number().int().positive())
+      .max(5, "Pick at most 5 prompts")
+      .default([])
+      .transform((ids) => [...new Set(ids)]),
+    collectionId: z.number().int().positive().optional(),
+    models: z
+      .array(z.string())
+      .min(1, "Pick a model")
+      .max(4, "Pick at most 4 models")
+      .transform((keys) => [...new Set(keys)]),
+    userInput: z.string().trim().max(10_000).default(""),
+    variables: z.record(z.string().max(5_000)).default({}),
+    /** Score the answers, and rank them when there are several. Costs credits. */
+    review: z.boolean().default(false),
+  })
+  .refine((b) => b.promptIds.length > 0 || b.collectionId, "Pick a prompt or a collection")
+  .refine((b) => b.promptIds.length <= 1 || b.models.length === 1, "Compare prompts or models, not both at once");
