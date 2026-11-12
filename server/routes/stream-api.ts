@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { ENHANCE_COST } from "@shared/economy";
+import type { Prompt } from "@shared/schema";
 import { streamEnhance } from "../ai";
 import { failureReason } from "../gateway";
 import { HttpError, authed, parseBody, sseStream } from "../http";
+import { type ModelKey } from "../playground";
 import { enforceLimit } from "../rate-limit";
 import { storage } from "../storage";
 import { MAX_CONTENT } from "./helpers";
@@ -87,3 +89,12 @@ const runSchema = z
   })
   .refine((b) => b.promptIds.length > 0 || b.collectionId, "Pick a prompt or a collection")
   .refine((b) => b.promptIds.length <= 1 || b.models.length === 1, "Compare prompts or models, not both at once");
+
+type Job = {
+  key: string;
+  label: string;
+  model: ModelKey;
+  apiKey: string;
+  prompt: Pick<Prompt, "id" | "userId" | "title"> | null;
+  systemPrompt: string;
+};
