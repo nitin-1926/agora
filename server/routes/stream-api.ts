@@ -1,12 +1,14 @@
 import { z } from "zod";
 import { ENHANCE_COST } from "@shared/economy";
+import { PROVIDERS, type ProviderId } from "@shared/providers";
 import type { Prompt } from "@shared/schema";
 import { streamEnhance } from "../ai";
 import { failureReason } from "../gateway";
 import { HttpError, authed, parseBody, sseStream } from "../http";
-import { type ModelKey } from "../playground";
+import { modelInfo, type ModelKey } from "../playground";
 import { enforceLimit } from "../rate-limit";
 import { storage } from "../storage";
+import { readKey } from "../user-keys";
 import { MAX_CONTENT } from "./helpers";
 
 const DAY = 86_400;
@@ -98,3 +100,15 @@ type Job = {
   prompt: Pick<Prompt, "id" | "userId" | "title"> | null;
   systemPrompt: string;
 };
+
+/** The visitor's own keys for these models, so a run never costs Agora anything. */
+async function keysFor(userId: string, models: ModelKey[]): Promise<Map<ProviderId, string>> {
+  const providers = [...new Set(models.map((model) => modelInfo(model).provider))];
+  const keys = new Map<ProviderId, string>();
+  for (const provider of providers) {
+    const key = await readKey(userId, provider);
+    if (!key) throw new HttpError(400, `Add your ${PROVIDERS[provider].label} API key to run this model`);
+    keys.set(provider, key);
+  }
+  return keys;
+}
