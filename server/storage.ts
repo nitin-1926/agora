@@ -559,6 +559,18 @@ class Storage {
       .orderBy(desc(collectionItems.id));
   }
 
+  async getCollectionContents(
+    collectionId: number,
+    viewerId: string
+  ): Promise<Pick<Prompt, "id" | "title" | "content">[]> {
+    return db
+      .select({ id: prompts.id, title: prompts.title, content: prompts.content })
+      .from(collectionItems)
+      .innerJoin(prompts, eq(prompts.id, collectionItems.promptId))
+      .where(and(eq(collectionItems.collectionId, collectionId), readableBy(viewerId)))
+      .orderBy(asc(collectionItems.id));
+  }
+
   /* ---------- users ---------- */
 
   async getUserById(id: string): Promise<User | undefined> {
