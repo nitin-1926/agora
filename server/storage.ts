@@ -662,14 +662,15 @@ class Storage {
     return result.rows.map((r) => ({ tag: r.tag, count: Number(r.count) }));
   }
 
+  /* ---------- runs ---------- */
+
   async createPromptRun(run: InsertPromptRun): Promise<PromptRun> {
     const [created] = await db.insert(promptRuns).values(run).returning();
     return created;
   }
 
-  async updatePromptRun(id: number, data: Partial<PromptRun>): Promise<PromptRun | undefined> {
-    const [updated] = await db.update(promptRuns).set(data).where(eq(promptRuns.id, id)).returning();
-    return updated;
+  async updatePromptRun(id: number, data: Partial<InsertPromptRun>): Promise<void> {
+    await db.update(promptRuns).set(data).where(eq(promptRuns.id, id));
   }
 
   async getRunsByUserId(userId: string, limit = 20, offset = 0): Promise<RunHistoryItem[]> {
