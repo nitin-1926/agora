@@ -1,5 +1,7 @@
 /** What credits buy: the AI that Agora itself pays for. Playground runs use the visitor's own key. */
 export const ENHANCE_COST = 1;
+/** Scoring every answer in one run, and ranking them when there are several. */
+export const REVIEW_COST = 1;
 
 /** Credits shared out among creators each calendar month (UTC), by engagement points. */
 export const MONTHLY_POOL = 10_000;

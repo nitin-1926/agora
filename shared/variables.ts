@@ -5,6 +5,13 @@ export function extractVariables(text: string): string[] {
   return [...new Set([...text.matchAll(VARIABLE)].map((m) => m[1]))];
 }
 
+/** Fills `{{name}}` from `values`; names without a value are left as written. */
+export function fillVariables(text: string, values: Record<string, string>): string {
+  return text.replace(VARIABLE, (whole, name: string) =>
+    Object.hasOwn(values, name) && values[name].trim() ? values[name] : whole
+  );
+}
+
 /** Cuts text into runs, marking which ones are `{{variables}}`. */
 export function splitVariables(text: string): { text: string; variable: boolean }[] {
   const parts: { text: string; variable: boolean }[] = [];
