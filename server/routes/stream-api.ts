@@ -124,3 +124,12 @@ async function collectionContext(collectionId: number, userId: string): Promise<
   }
   return context;
 }
+
+/** What the visitor can do about a failed run. Their provider's own message may quote the key, so it isn't shown. */
+function failureMessage(err: unknown, provider: ProviderId): string {
+  const { label } = PROVIDERS[provider];
+  const reason = failureReason(err);
+  if (reason === "HTTP 401" || reason === "HTTP 403") return `${label} refused your API key. Check it on the API keys page.`;
+  if (reason === "HTTP 429") return `Your ${label} account is out of quota or being rate limited.`;
+  return "The model didn't answer. Try again, or pick another one.";
+}
