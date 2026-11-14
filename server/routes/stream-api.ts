@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { ENHANCE_COST } from "@shared/economy";
+import { ENHANCE_COST, REVIEW_COST } from "@shared/economy";
 import { PROVIDERS, type ProviderId } from "@shared/providers";
 import type { Prompt } from "@shared/schema";
-import { streamEnhance } from "../ai";
+import { fillVariables } from "@shared/variables";
+import { rankOutputs, scoreOutput, streamEnhance } from "../ai";
 import { failureReason } from "../gateway";
-import { HttpError, authed, parseBody, sseStream } from "../http";
-import { modelInfo, streamRun, type ModelKey } from "../playground";
+import { HttpError, authed, json, parseBody, sseStream } from "../http";
+import { isModelKey, modelInfo, streamRun, type ModelKey } from "../playground";
 import { enforceLimit } from "../rate-limit";
 import { storage } from "../storage";
 import { readKey } from "../user-keys";
@@ -112,6 +113,75 @@ async function keysFor(userId: string, models: ModelKey[]): Promise<Map<Provider
   }
   return keys;
 }
+
+/**
+ * Runs one or more jobs side by side: several prompts on one model, one prompt on
+ * several models, or a collection as shared context.
+ *
+ * Events: {start, label, model} · {key, content} · {finish, latencyMs, cutOff} ·
+ * {scored, scores} · {fail, message} · {done, ranking}
+ */
+export const apiRun = (body: unknown) =>
+  authed("Failed to start the run", async (userId) => {
+    const { promptIds, collectionId, models, userInput, variables, review } = parseBody(runSchema, body);
+    const picks = models.filter(isModelKey);
+    if (picks.length !== models.length) throw new HttpError(400, "That model isn't available");
+    const apiKeys = await keysFor(userId, picks);
+
+    const picked = await Promise.all(promptIds.map((id) => storage.getReadablePrompt(id, userId)));
+    const prompts = picked.filter((p): p is Prompt => !!p && !!p.content.trim());
+    if (prompts.length !== promptIds.length) {
+      throw new HttpError(404, "One of these prompts is empty or no longer available");
+    }
+    const context = collectionId ? await collectionContext(collectionId, userId) : "";
+    if (!userInput && prompts.length === 0) throw new HttpError(400, "Write a message to run");
+
+    const jobs: Job[] = (prompts.length ? prompts : [null]).flatMap((prompt) =>
+      picks.map((model) => ({
+        key: `${prompt?.id ?? "collection"}:${model}`,
+        label: picks.length > 1 || !prompt ? modelInfo(model).label : prompt.title,
+        model,
+        apiKey: apiKeys.get(modelInfo(model).provider)!,
+        prompt: prompt && { id: prompt.id, userId: prompt.userId, title: prompt.title },
+        systemPrompt: [context, prompt && fillVariables(prompt.content, variables)].filter(Boolean).join("\n\n"),
+      }))
+    );
+    // Filling a repeated {{variable}} can multiply a small prompt into megabytes.
+    if (jobs.some((job) => job.systemPrompt.length > MAX_CONTEXT)) {
+      throw new HttpError(400, "That's too much text for one run. Shorten what you filled in.");
+    }
+    await enforceLimit(`run:${userId}`, 60, 3600, "That's 60 runs in an hour. Take a break and try again later.");
+    if (review) await charge(userId, REVIEW_COST, "Answer review");
+
+    return sseStream(async (write, signal) => {
+      let reviewed = false;
+      try {
+        const outputs = await Promise.all(
+          jobs.map((job) =>
+            runJob(job, { userId, collectionId, userInput, write, signal }).then(async (done) => {
+              if (!done || !review || signal.aborted) return done;
+              const scores = await scoreOutput(userInput || job.systemPrompt, done.output, signal);
+              if (scores) {
+                reviewed = true;
+                await storage.updatePromptRun(done.runId, { scores });
+              }
+              write({ scored: job.key, scores });
+              return done;
+            })
+          )
+        );
+        const finished = outputs.filter((o) => o !== null);
+        const ranking =
+          review && finished.length > 1 && !signal.aborted
+            ? await rankOutputs(userInput || jobs[0].systemPrompt, finished, signal)
+            : null;
+        if (ranking) reviewed = true;
+        write({ done: true, ranking });
+      } finally {
+        if (review && !reviewed) await storage.addCredits(userId, REVIEW_COST, "refund", "Refund: Answer review");
+      }
+    });
+  });
 
 async function collectionContext(collectionId: number, userId: string): Promise<string> {
   const collection = await storage.getCollectionById(collectionId);
