@@ -5,7 +5,7 @@ import type { Prompt } from "@shared/schema";
 import { streamEnhance } from "../ai";
 import { failureReason } from "../gateway";
 import { HttpError, authed, parseBody, sseStream } from "../http";
-import { modelInfo, type ModelKey } from "../playground";
+import { modelInfo, streamRun, type ModelKey } from "../playground";
 import { enforceLimit } from "../rate-limit";
 import { storage } from "../storage";
 import { readKey } from "../user-keys";
@@ -132,4 +132,79 @@ function failureMessage(err: unknown, provider: ProviderId): string {
   if (reason === "HTTP 401" || reason === "HTTP 403") return `${label} refused your API key. Check it on the API keys page.`;
   if (reason === "HTTP 429") return `Your ${label} account is out of quota or being rate limited.`;
   return "The model didn't answer. Try again, or pick another one.";
+}
+
+/** One model call on the visitor's key, kept in their run history. Null when it failed. */
+async function runJob(
+  { key, label, model, apiKey, prompt, systemPrompt }: Job,
+  {
+    userId,
+    collectionId,
+    userInput,
+    write,
+    signal,
+  }: {
+    userId: string;
+    collectionId?: number;
+    userInput: string;
+    write: (event: unknown) => void;
+    signal: AbortSignal;
+  }
+): Promise<{ key: string; output: string; runId: number } | null> {
+  const { provider } = modelInfo(model);
+  let output = "";
+  try {
+    write({ start: key, label, model });
+    const run = await storage.createPromptRun({
+      userId,
+      promptId: prompt?.id ?? null,
+      collectionId: collectionId ?? null,
+      model,
+      provider,
+      userInput,
+      systemPrompt,
+    });
+
+    const startedAt = Date.now();
+    let failure: unknown;
+    let cutOff = false;
+    try {
+      // With nothing typed, the filled-in prompt is itself the message.
+      cutOff = await streamRun(
+        model,
+        apiKey,
+        {
+          system: userInput ? systemPrompt : undefined,
+          user: userInput || systemPrompt,
+          maxOutputTokens: 8192,
+          signal,
+        },
+        (text) => {
+          output += text;
+          write({ key, content: text });
+        }
+      );
+    } catch (err) {
+      failure = err;
+    }
+    const latencyMs = Date.now() - startedAt;
+    await storage.updatePromptRun(run.id, {
+      output,
+      latencyMs,
+      tokenCount: Math.ceil((systemPrompt.length + userInput.length + output.length) / 4),
+    });
+    // Leaving halfway through still counts: the text was generated and is kept in history.
+    if (failure && !(signal.aborted && output !== "")) throw failure;
+
+    write({ finish: key, latencyMs, cutOff });
+    if (prompt) {
+      await storage.trackEngagement(prompt.id, "run");
+      await storage.engage(userId, [prompt.id], "run");
+    }
+    return { key, output, runId: run.id };
+  } catch (err) {
+    if (!signal.aborted) console.error(`Run failed on ${model}: ${failureReason(err)}`);
+    write({ fail: key, message: failureMessage(err, provider) });
+    return null;
+  }
 }
