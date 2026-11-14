@@ -112,3 +112,15 @@ async function keysFor(userId: string, models: ModelKey[]): Promise<Map<Provider
   }
   return keys;
 }
+
+async function collectionContext(collectionId: number, userId: string): Promise<string> {
+  const collection = await storage.getCollectionById(collectionId);
+  if (collection?.userId !== userId) throw new HttpError(404, "Collection not found");
+  const items = await storage.getCollectionContents(collectionId, userId);
+  if (items.length === 0) throw new HttpError(400, "This collection is empty");
+  const context = items.map((p) => `# ${p.title}\n\n${p.content}`).join("\n\n---\n\n");
+  if (context.length > MAX_CONTEXT) {
+    throw new HttpError(400, "This collection is too long to run at once. Remove a few prompts first.");
+  }
+  return context;
+}
