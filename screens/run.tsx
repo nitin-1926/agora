@@ -34,3 +34,21 @@ type RunEvent = {
   ranking?: RankedOutput[] | null;
   error?: string;
 };
+
+function applyEvent(results: Result[], event: RunEvent): Result[] {
+  const update = (key: string, patch: (result: Result) => Partial<Result>) =>
+    results.map((r) => (r.key === key ? { ...r, ...patch(r) } : r));
+  if (event.start) {
+    return [...results, { key: event.start, label: event.label ?? "", output: "", state: "running" }];
+  }
+  if (event.finish) return update(event.finish, () => ({ state: "done", latencyMs: event.latencyMs, cutOff: event.cutOff }));
+  if (event.scored) return update(event.scored, () => ({ scores: event.scores }));
+  if (event.fail) {
+    const failed = { state: "failed", message: event.message } as const;
+    return results.some((r) => r.key === event.fail)
+      ? update(event.fail, () => failed)
+      : [...results, { key: event.fail, label: "Not run", output: "", ...failed }];
+  }
+  if (event.key && event.content) return update(event.key, (r) => ({ output: r.output + event.content }));
+  return results;
+}
