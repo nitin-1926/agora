@@ -1,5 +1,5 @@
 "use client";
-import type { RunScores } from "@shared/types";
+import type { RankedOutput, RunScores } from "@shared/types";
 
 const MAX_PROMPTS = 5;
 const MAX_MODELS = 4;
@@ -16,4 +16,21 @@ type Result = {
   scores?: RunScores | null;
   latencyMs?: number;
   cutOff?: boolean;
+};
+
+type RunEvent = {
+  start?: string;
+  label?: string;
+  key?: string;
+  content?: string;
+  finish?: string;
+  cutOff?: boolean;
+  scored?: string;
+  scores?: RunScores | null;
+  latencyMs?: number;
+  fail?: string;
+  message?: string;
+  done?: boolean;
+  ranking?: RankedOutput[] | null;
+  error?: string;
 };
