@@ -1,5 +1,10 @@
 "use client";
 import type { RankedOutput, RunScores } from "@shared/types";
+import { Markdown } from "@/components/markdown";
+import { ScoreBar } from "@/components/quality";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 const MAX_PROMPTS = 5;
 const MAX_MODELS = 4;
@@ -51,4 +56,43 @@ function applyEvent(results: Result[], event: RunEvent): Result[] {
   }
   if (event.key && event.content) return update(event.key, (r) => ({ output: r.output + event.content }));
   return results;
+}
+
+function ResultCard({ result, rank }: { result: Result; rank?: RankedOutput }) {
+  return (
+    <Card className={cn("min-w-0", rank?.rank === 1 && "border-primary")}>
+      <div className="flex min-h-12 flex-wrap items-center gap-2 border-b px-4 py-2 text-sm">
+        <h2 className="min-w-0 flex-1 truncate font-medium">{result.label}</h2>
+        {rank && <Badge tone={rank.rank === 1 ? "good" : "neutral"}>{rank.rank === 1 ? "Ranked first" : `Ranked ${rank.rank}`}</Badge>}
+        <span role="status" className="text-xs tabular-nums text-muted-foreground">
+          {result.state === "running" ? "Writing…" : result.latencyMs ? `${(result.latencyMs / 1000).toFixed(1)}s` : ""}
+        </span>
+      </div>
+      <div className="max-h-[32rem] overflow-y-auto px-4 py-3" tabIndex={0} aria-label={`Answer from ${result.label}`}>
+        {result.output ? (
+          <Markdown>{result.output}</Markdown>
+        ) : (
+          result.state === "running" && <p className="text-sm text-muted-foreground">Waiting for the first words…</p>
+        )}
+        {result.cutOff && <p className="mt-2 text-sm text-muted-foreground">Cut off at the length limit</p>}
+        {result.state === "failed" && <p className="mt-2 text-sm text-destructive">{result.message}</p>}
+      </div>
+      {(result.scores || rank) && (
+        <div className="space-y-4 border-t px-4 py-3">
+          {result.scores && (
+            <div className="grid grid-cols-3 gap-4">
+              <ScoreBar label="Relevance" value={result.scores.relevance} />
+              <ScoreBar label="Coherence" value={result.scores.coherence} />
+              <ScoreBar label="Helpfulness" value={result.scores.helpfulness} />
+            </div>
+          )}
+          {rank && (
+            <p className="text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">{Math.round(rank.overall)}/100.</span> {rank.reasoning}
+            </p>
+          )}
+        </div>
+      )}
+    </Card>
+  );
 }
