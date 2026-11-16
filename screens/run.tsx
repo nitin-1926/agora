@@ -1,9 +1,17 @@
 "use client";
-import type { RankedOutput, RunScores } from "@shared/types";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
+import type { PromptCard, RankedOutput, RunScores } from "@shared/types";
 import { Markdown } from "@/components/markdown";
 import { ScoreBar } from "@/components/quality";
+import { Loaded, RowsSkeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { byline } from "@/lib/display";
 import { cn } from "@/lib/utils";
 
 const MAX_PROMPTS = 5;
@@ -94,5 +102,74 @@ function ResultCard({ result, rank }: { result: Result; rank?: RankedOutput }) {
         </div>
       )}
     </Card>
+  );
+}
+
+function PromptPicker({ exclude, onPick }: { exclude: number[]; onPick: (prompt: PromptCard) => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(text.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [text]);
+
+  const own = useQuery<PromptCard[]>({ queryKey: ["/api/dashboard/prompts"], enabled: open });
+  const library = useQuery<PromptCard[]>({ queryKey: ["/api/feed", { q, limit: 12 }], enabled: open });
+  const available = (list: PromptCard[] = []) => list.filter((p) => !exclude.includes(p.id));
+  const mine = available(own.data).filter((p) => p.title.toLowerCase().includes(q.toLowerCase())).slice(0, 5);
+  const others = available(library.data).filter((p) => !mine.some((m) => m.id === p.id));
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" className="mt-1.5 w-full">
+          <Plus />
+          Add a prompt
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[22rem] max-w-[calc(100vw-2rem)] p-2">
+        <Input type="search" autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Search prompts" aria-label="Search prompts" />
+        <div className="mt-2 max-h-72 overflow-y-auto">
+          <Loaded query={library} skeleton={<RowsSkeleton rows={4} className="h-9" />}>
+            {() =>
+              mine.length + others.length === 0 ? (
+                <p className="px-2 py-4 text-center text-sm text-muted-foreground">Nothing matches</p>
+              ) : (
+                [
+                  { label: "Yours", list: mine },
+                  { label: "Library", list: others },
+                ].map(
+                  ({ label, list }) =>
+                    list.length > 0 && (
+                      <div key={label}>
+                        <p className="px-2 pb-1 pt-2 text-xs text-muted-foreground">{label}</p>
+                        <ul>
+                          {list.map((p) => (
+                            <li key={p.id}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onPick(p);
+                                  setOpen(false);
+                                  setText("");
+                                }}
+                                className="block w-full rounded px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:ring-inset focus-visible:ring-offset-0"
+                              >
+                                <span className="block truncate">{p.title}</span>
+                                <span className="block truncate text-xs text-muted-foreground">{byline(p.author)}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )
+                )
+              )
+            }
+          </Loaded>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
