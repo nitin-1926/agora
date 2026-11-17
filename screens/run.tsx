@@ -1,17 +1,24 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
-import type { PromptCard, RankedOutput, RunScores } from "@shared/types";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { FolderOpen, Play, Plus, Square, X } from "lucide-react";
+import { REVIEW_COST } from "@shared/economy";
+import { PROVIDERS, PROVIDER_IDS } from "@shared/providers";
+import type { ModelInfo, PromptCard, PromptDetail, RankedOutput, RunScores, SavedKey } from "@shared/types";
+import { extractVariables } from "@shared/variables";
 import { Markdown } from "@/components/markdown";
 import { ScoreBar } from "@/components/quality";
-import { Loaded, RowsSkeleton } from "@/components/states";
+import { EmptyState, Loaded, Page, PageTitle, RowsSkeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Field, Input, Textarea } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { byline } from "@/lib/display";
+import { byline, plural } from "@/lib/display";
+import { refresh } from "@/lib/queryClient";
+import { postSSE } from "@/lib/streaming";
 import { cn } from "@/lib/utils";
 
 const MAX_PROMPTS = 5;
@@ -64,6 +71,271 @@ function applyEvent(results: Result[], event: RunEvent): Result[] {
   }
   if (event.key && event.content) return update(event.key, (r) => ({ output: r.output + event.content }));
   return results;
+}
+
+export default function RunScreen({ prompt, collection }: { prompt?: Picked; collection?: { id: number; name: string } }) {
+  const [prompts, setPrompts] = useState<Picked[]>(prompt ? [prompt] : []);
+  const [chosenModels, setChosenModels] = useState<string[]>();
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [userInput, setUserInput] = useState("");
+  const [wantsReview, setWantsReview] = useState(true);
+  const [results, setResults] = useState<Result[]>([]);
+  const [ranking, setRanking] = useState<RankedOutput[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isRunning, setIsRunning] = useState(false);
+  const running = useRef<AbortController | null>(null);
+  useEffect(() => () => running.current?.abort(), []);
+
+  const models = useQuery<ModelInfo[]>({ queryKey: ["/api/models"] });
+  const keys = useQuery<SavedKey[]>({ queryKey: ["/api/keys"] });
+  const { data: credits } = useQuery<{ balance: number }>({ queryKey: ["/api/credits/balance"] });
+  const details = useQueries({
+    queries: prompts.map(({ id }) => ({ queryKey: [`/api/prompts/${id}`] })),
+  }) as { data?: PromptDetail; isError: boolean }[];
+  const variables = [...new Set(details.flatMap((d) => extractVariables(d.data?.content ?? "")))];
+
+  // Several prompts share one model; one prompt or a collection can go to several.
+  const oneModel = prompts.length > 1;
+  const runnable = models.data?.filter((m) => keys.data?.some((k) => k.provider === m.provider)) ?? [];
+  const picked = (chosenModels ?? runnable.slice(0, 1).map((m) => m.key)).filter((key) => runnable.some((m) => m.key === key));
+  const modelKeys = oneModel ? picked.slice(0, 1) : picked;
+  const canReview = credits === undefined || credits.balance >= REVIEW_COST;
+  const review = wantsReview && canReview;
+  const missing = variables.filter((name) => !values[name]?.trim());
+  const blocker =
+    !collection && prompts.length === 0
+      ? "Add a prompt to run"
+      : modelKeys.length === 0
+        ? keys.data?.length === 0
+          ? "Add an API key first"
+          : "Pick a model"
+        : details.some((d) => d.isError)
+          ? "A prompt didn't load"
+        : details.some((d) => !d.data)
+          ? "Loading the prompt…"
+        : missing.length > 0
+          ? `Fill in ${missing.join(", ")}`
+          : collection && !userInput.trim()
+            ? "Write a message for the collection"
+            : null;
+
+  function toggleModel(key: string) {
+    if (oneModel) setChosenModels([key]);
+    else setChosenModels(picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key].slice(0, MAX_MODELS));
+  }
+
+  async function run() {
+    const abort = new AbortController();
+    running.current = abort;
+    setIsRunning(true);
+    setResults([]);
+    setRanking(null);
+    setError(null);
+    let finished = false;
+    try {
+      const body = {
+        promptIds: prompts.map((p) => p.id),
+        collectionId: collection?.id,
+        models: modelKeys,
+        userInput,
+        review,
+        variables: Object.fromEntries(variables.map((name) => [name, values[name] ?? ""])),
+      };
+      for await (const event of postSSE<RunEvent>("/api/run", body, abort.signal)) {
+        if (event.error) throw new Error(event.error);
+        if (event.done) {
+          finished = true;
+          setRanking(event.ranking ?? null);
+        } else setResults((current) => applyEvent(current, event));
+      }
+      if (!finished) throw new Error("The connection dropped. Finished answers are in your run history.");
+    } catch (err) {
+      if (!abort.signal.aborted) setError((err as Error).message);
+    } finally {
+      setResults((current) =>
+        current.map((r) => (r.state === "running" ? { ...r, state: "failed", message: "Stopped before it finished" } : r))
+      );
+      setIsRunning(false);
+      refresh("/api/credits", "/api/runs", "/api/dashboard");
+    }
+  }
+
+  return (
+    <Page>
+      <PageTitle hint="Compare up to five prompts on one model, or one prompt across several models">Playground</PageTitle>
+      <div className="grid gap-8 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <form
+          className="space-y-6"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run();
+          }}
+        >
+          {collection ? (
+            <div>
+              <p className="mb-1.5 text-sm font-medium">Collection</p>
+              <p className="flex h-10 items-center gap-2 rounded-md border bg-card px-3 text-sm">
+                <FolderOpen className="size-4 text-primary" aria-hidden />
+                <span className="truncate">{collection.name}</span>
+              </p>
+              <p className="mt-1.5 text-xs text-muted-foreground">Every prompt in it is sent along as context</p>
+            </div>
+          ) : (
+            <div>
+              <p className="mb-1.5 text-sm font-medium">Prompts</p>
+              <ul className="space-y-1.5">
+                {prompts.map((p) => (
+                  <li key={p.id} className="flex h-10 items-center gap-2 rounded-md border bg-card pl-3 pr-1 text-sm">
+                    <Link href={`/p/${p.id}`} className="flex-1 truncate underline-offset-4 hover:underline">
+                      {p.title}
+                    </Link>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="size-8"
+                      disabled={isRunning}
+                      aria-label={`Remove ${p.title}`}
+                      onClick={() => setPrompts(prompts.filter((other) => other.id !== p.id))}
+                    >
+                      <X />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              {prompts.length < MAX_PROMPTS && (
+                <PromptPicker
+                  exclude={prompts.map((p) => p.id)}
+                  onPick={(p) => setPrompts([...prompts, { id: p.id, title: p.title }])}
+                />
+              )}
+            </div>
+          )}
+
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-medium">{oneModel ? "Model" : "Models"}</legend>
+            <Loaded query={models} skeleton={<RowsSkeleton rows={4} className="h-9" />}>
+              {(all) => (
+                <Loaded query={keys} skeleton={<RowsSkeleton rows={4} className="h-9" />}>
+                  {(saved) => (
+                    <div className="divide-y rounded-md border bg-card">
+                      {PROVIDER_IDS.map((provider) => {
+                        const own = all.filter((m) => m.provider === provider);
+                        const { label } = PROVIDERS[provider];
+                        return saved.some((k) => k.provider === provider) ? (
+                          own.map((model) => (
+                            <label key={model.key} className="flex h-10 cursor-pointer items-center gap-3 px-3 text-sm hover:bg-accent/60">
+                              <input
+                                type={oneModel ? "radio" : "checkbox"}
+                                name="model"
+                                checked={modelKeys.includes(model.key)}
+                                disabled={!oneModel && !modelKeys.includes(model.key) && modelKeys.length >= MAX_MODELS}
+                                onChange={() => toggleModel(model.key)}
+                                className="size-4 accent-primary"
+                              />
+                              <span className="flex-1">{model.label}</span>
+                            </label>
+                          ))
+                        ) : (
+                          <div key={provider} className="flex min-h-10 items-center gap-3 px-3 py-2 text-sm text-muted-foreground">
+                            <span className="flex-1">{plural(own.length, `${label} model`)}</span>
+                            <Link href="/keys" className="font-medium text-foreground underline underline-offset-4">
+                              Add {label} key
+                            </Link>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </Loaded>
+              )}
+            </Loaded>
+            <p className="mt-1.5 text-xs text-muted-foreground">Runs use your own API keys, and each provider bills you directly</p>
+          </fieldset>
+
+          {variables.map((name) => (
+            <Field key={name} label={name}>
+              {(p) => (
+                <Textarea
+                  {...p}
+                  rows={1}
+                  maxLength={5000}
+                  className="min-h-9 resize-y"
+                  value={Object.hasOwn(values, name) ? values[name] : ""}
+                  onChange={(e) => setValues({ ...values, [name]: e.target.value })}
+                />
+              )}
+            </Field>
+          ))}
+
+          <Field label="Message" hint={collection ? undefined : "Leave it empty to send the prompt on its own"}>
+            {(p) => (
+              <Textarea {...p} rows={4} maxLength={10_000} value={userInput} onChange={(e) => setUserInput(e.target.value)} />
+            )}
+          </Field>
+
+          <div className="text-sm">
+            <label className={cn("flex items-center gap-3", canReview ? "cursor-pointer" : "text-muted-foreground")}>
+              <input
+                type="checkbox"
+                checked={review}
+                disabled={!canReview || isRunning}
+                onChange={(e) => setWantsReview(e.target.checked)}
+                className="size-4 accent-primary"
+              />
+              <span className="flex-1">Score and rank the answers</span>
+              <span className="text-xs tabular-nums text-muted-foreground">{plural(REVIEW_COST, "credit")}</span>
+            </label>
+            {!canReview && (
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                You&apos;re out of credits. You can still run without scores, or{" "}
+                <Link href="/credits" className="font-medium text-foreground underline underline-offset-4">
+                  get more
+                </Link>
+                .
+              </p>
+            )}
+          </div>
+
+          {isRunning ? (
+            <Button type="button" variant="outline" className="w-full" onClick={() => running.current?.abort()}>
+              <Square />
+              Stop
+            </Button>
+          ) : (
+            <Button type="submit" className="w-full" disabled={!!blocker}>
+              <Play />
+              {blocker ?? "Run"}
+            </Button>
+          )}
+        </form>
+
+        <section aria-label="Answers" className="min-w-0">
+          {error && (
+            <p role="alert" className="mb-4 rounded-md border border-destructive/40 px-4 py-3 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          {results.length === 0 && !error ? (
+            isRunning ? (
+              <RowsSkeleton rows={1} className="h-64" />
+            ) : (
+              <EmptyState title="Answers appear here">
+                Each one streams in as it&apos;s written. With a review, answers are scored, and two or more are ranked against
+                each other.
+              </EmptyState>
+            )
+          ) : (
+            <div className={cn("grid items-start gap-4", results.length > 1 && "xl:grid-cols-2")}>
+              {results.map((result) => (
+                <ResultCard key={result.key} result={result} rank={ranking?.find((r) => r.key === result.key)} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </Page>
+  );
 }
 
 function ResultCard({ result, rank }: { result: Result; rank?: RankedOutput }) {
