@@ -51,6 +51,7 @@ import {
 } from "@shared/schema";
 import type {
   CommentWithUser,
+  Earnings,
   LineageNode,
   PromptCard,
   PromptDetail,
@@ -823,6 +824,34 @@ class Storage {
       });
     }
     settledUpTo = current;
+  }
+
+  async getEarnings(userId: string): Promise<Earnings> {
+    const month = monthOf(new Date());
+    const mine = and(eq(prompts.userId, userId), eq(prompts.status, "published"), eq(engagementEvents.month, month));
+    const [totalEarnings, scores, events, perPrompt] = await Promise.all([
+      this.getCreatorEarnings(userId),
+      this.poolScores(month),
+      db
+        .select({ event: engagementEvents.event, people: count() })
+        .from(engagementEvents)
+        .innerJoin(prompts, eq(prompts.id, engagementEvents.promptId))
+        .where(mine)
+        .groupBy(engagementEvents.event),
+      db
+        .select({ id: engagementEvents.promptId })
+        .from(engagementEvents)
+        .innerJoin(prompts, eq(prompts.id, engagementEvents.promptId))
+        .where(mine)
+        .groupBy(engagementEvents.promptId)
+        .having(sql`COUNT(DISTINCT ${engagementEvents.userId}) >= ${MIN_PEOPLE}`),
+    ]);
+    return {
+      totalEarnings,
+      estimate: sharePool(scores).find((s) => s.creator === userId)?.amount ?? 0,
+      earningPrompts: perPrompt.length,
+      people: Object.fromEntries(events.map((e) => [e.event, e.people])),
+    };
   }
 
   /* ---------- payouts ---------- */
