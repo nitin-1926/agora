@@ -1,3 +1,4 @@
+import type { EngagementEvent } from "./economy";
 import type { ProviderId } from "./providers";
 import type { Comment, Prompt, PromptRun } from "./schema";
 
@@ -72,3 +73,11 @@ export type ModelInfo = { key: string; label: string; provider: ProviderId };
 
 /** A saved key, without the key. */
 export type SavedKey = { provider: ProviderId; lastFour: string; updatedAt: Date | string };
+
+export type Earnings = {
+  totalEarnings: number;
+  /** This month so far. `estimate` moves as other creators' points come in. */
+  estimate: number;
+  earningPrompts: number;
+  people: Partial<Record<EngagementEvent, number>>;
+};
