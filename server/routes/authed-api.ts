@@ -322,3 +322,9 @@ export const apiPayoutsRequest = (body: unknown) =>
     if (!payout) throw new HttpError(402, "That is more than your unpaid earnings");
     return json(payout);
   });
+
+export const apiEarnings = () =>
+  authed("Failed to load earnings", async (userId) => {
+    await storage.settlePools();
+    return json(await storage.getEarnings(userId));
+  });
