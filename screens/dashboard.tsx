@@ -1,4 +1,6 @@
 "use client";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { formatCount } from "@/lib/display";
 
 type Day = { date: string; stars: number; runs: number };
 type Analytics = {
@@ -14,6 +16,86 @@ const SERIES = [
 
 const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const formatDay = (date: string) => shortDay.format(new Date(date));
+
+function ActivityChart({ days }: { days: Day[] }) {
+  const total = (key: "stars" | "runs") => days.reduce((sum, day) => sum + day[key], 0);
+  return (
+    <figure>
+      <figcaption className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-medium">Last 30 days</h2>
+        <ul className="flex gap-4 text-sm">
+          {SERIES.map(({ key, label, color }) => (
+            <li key={key} className="flex items-center gap-2 text-muted-foreground">
+              <span aria-hidden className="h-0.5 w-4 rounded-full" style={{ background: color }} />
+              {label}
+              <span className="font-medium tabular-nums text-foreground">{formatCount(total(key))}</span>
+            </li>
+          ))}
+        </ul>
+      </figcaption>
+      <div aria-hidden>
+        <ResponsiveContainer width="100%" height={300}>
+          <AreaChart data={days} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer={false}>
+            <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
+            <XAxis
+              dataKey="date"
+              tickFormatter={formatDay}
+              tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
+              tickLine={false}
+              axisLine={false}
+              minTickGap={48}
+            />
+            <YAxis
+              allowDecimals={false}
+              width={32}
+              tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
+              tickLine={false}
+              axisLine={false}
+            />
+            <Tooltip content={<ChartTooltip />} cursor={{ stroke: "hsl(var(--muted-foreground))" }} />
+            {SERIES.map(({ key, label, color }) => (
+              <Area
+                key={key}
+                type="linear"
+                dataKey={key}
+                name={label}
+                stroke={color}
+                fill={color}
+                fillOpacity={0.08}
+                strokeWidth={2}
+                activeDot={{ r: 4, stroke: "hsl(var(--card))", strokeWidth: 2 }}
+                isAnimationActive={false}
+              />
+            ))}
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+      <details className="mt-3 text-sm">
+        <summary className="w-fit cursor-pointer text-muted-foreground hover:text-foreground">Show as a table</summary>
+        <div className="mt-2 max-h-60 overflow-y-auto" tabIndex={0}>
+          <table className="w-full text-left tabular-nums">
+            <thead className="sticky top-0 bg-card text-muted-foreground">
+              <tr>
+                <th className="py-1 font-medium">Day</th>
+                <th className="py-1 text-right font-medium">Stars</th>
+                <th className="py-1 text-right font-medium">Runs</th>
+              </tr>
+            </thead>
+            <tbody>
+              {days.map((day) => (
+                <tr key={day.date} className="border-t">
+                  <td className="py-1">{formatDay(day.date)}</td>
+                  <td className="py-1 text-right">{day.stars}</td>
+                  <td className="py-1 text-right">{day.runs}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
+  );
+}
 
 function ChartTooltip({
   active,
