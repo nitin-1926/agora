@@ -1,8 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { formatCount } from "@/lib/display";
+import type { Earnings, PromptCard, UserStats } from "@shared/types";
+import { PromptRow } from "@/components/prompt-row";
+import { EmptyState, Loaded, Page, PageTitle, RowsSkeleton } from "@/components/states";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { PROMPT_TYPES, formatCount, plural, type PromptType } from "@/lib/display";
 
 type Day = { date: string; stars: number; runs: number };
 type Analytics = {
@@ -18,6 +25,109 @@ const SERIES = [
 
 const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const formatDay = (date: string) => shortDay.format(new Date(date));
+
+export default function DashboardPage() {
+  const stats = useQuery<UserStats & { draftCount: number }>({ queryKey: ["/api/dashboard/stats"] });
+  const { data: earnings } = useQuery<Earnings>({ queryKey: ["/api/earnings"] });
+  const analytics = useQuery<Analytics>({ queryKey: ["/api/dashboard/analytics"] });
+  const prompts = useQuery<PromptCard[]>({ queryKey: ["/api/dashboard/prompts"] });
+
+  return (
+    <Page>
+      <PageTitle hint="How your published prompts are doing">Overview</PageTitle>
+
+      <Loaded query={stats} skeleton={<Skeleton className="h-20 w-full" />}>
+        {(s) => (
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3 lg:grid-cols-6">
+            {(
+              [
+                ["Stars", s.totalStars],
+                ["Forks", s.totalForks],
+                ["Runs", s.totalRuns],
+                ["Copies", s.totalCopies],
+                ["Published", s.promptCount],
+                ["Drafts", s.draftCount],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="flex flex-col-reverse justify-end bg-card p-4">
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="text-2xl font-semibold tabular-nums tracking-tight">{formatCount(value)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </Loaded>
+
+      <p className="mt-3 min-h-5 text-sm text-muted-foreground">
+        {earnings && (
+          <>
+            About {plural(earnings.estimate, "credit")} earned this month.{" "}
+            <Link href="/payouts" className="text-foreground underline underline-offset-4">
+              See how
+            </Link>
+          </>
+        )}
+      </p>
+
+      <div className="mt-6">
+        <Loaded query={analytics} skeleton={<Skeleton className="h-96 w-full" />}>
+          {(a) => (
+            <div className="grid gap-6 lg:grid-cols-3">
+              <Card className="min-w-0 p-5 lg:col-span-2">
+                <ActivityChart days={a.dailyStats} />
+              </Card>
+              <Card className="space-y-8 p-5">
+                <BarList
+                  title="Most viewed"
+                  empty="Views show up once you publish"
+                  rows={a.topContent.map((p) => ({ key: p.id, label: p.title, value: p.views, href: `/p/${p.id}` }))}
+                />
+                <BarList
+                  title="What you write"
+                  empty="Nothing written yet"
+                  rows={a.typeBreakdown.map((t) => ({
+                    key: t.type,
+                    label: PROMPT_TYPES[t.type as PromptType]?.plural ?? t.type,
+                    value: t.count,
+                  }))}
+                />
+              </Card>
+            </div>
+          )}
+        </Loaded>
+      </div>
+
+      <div className="mb-3 mt-10 flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Recent prompts</h2>
+        <Button asChild variant="ghost" size="sm">
+          <Link href="/dashboard/prompts">See all</Link>
+        </Button>
+      </div>
+      <Loaded query={prompts} skeleton={<RowsSkeleton rows={3} />}>
+        {(all) =>
+          all.length ? (
+            <ul className="divide-y rounded-lg border bg-card">
+              {all.slice(0, 5).map((prompt) => (
+                <PromptRow key={prompt.id} prompt={prompt} />
+              ))}
+            </ul>
+          ) : (
+            <EmptyState
+              title="You haven't written a prompt yet"
+              action={
+                <Button asChild>
+                  <Link href="/create">Write your first prompt</Link>
+                </Button>
+              }
+            >
+              Start from scratch, or fork one from the library.
+            </EmptyState>
+          )
+        }
+      </Loaded>
+    </Page>
+  );
+}
 
 function ActivityChart({ days }: { days: Day[] }) {
   const total = (key: "stars" | "runs") => days.reduce((sum, day) => sum + day[key], 0);
