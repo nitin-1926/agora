@@ -1,4 +1,6 @@
 "use client";
+
+import Link from "next/link";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatCount } from "@/lib/display";
 
@@ -118,5 +120,45 @@ function ChartTooltip({
         </p>
       ))}
     </div>
+  );
+}
+
+function BarList({
+  title,
+  rows,
+  empty,
+}: {
+  title: string;
+  rows: { key: string | number; label: string; value: number; href?: string }[];
+  empty: string;
+}) {
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  return (
+    <section>
+      <h2 className="mb-3 font-medium">{title}</h2>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="space-y-3 text-sm">
+          {rows.map(({ key, label, value, href }) => (
+            <li key={key}>
+              <div className="flex justify-between gap-3">
+                {href ? (
+                  <Link href={href} className="truncate underline-offset-4 hover:underline">
+                    {label}
+                  </Link>
+                ) : (
+                  <span className="truncate">{label}</span>
+                )}
+                <span className="tabular-nums text-muted-foreground">{formatCount(value)}</span>
+              </div>
+              <div aria-hidden className="mt-1.5 h-1.5 rounded-sm bg-muted">
+                <div className="h-full rounded-sm bg-foreground/60" style={{ width: `${(value / max) * 100}%` }} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
