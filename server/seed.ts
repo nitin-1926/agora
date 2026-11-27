@@ -2,6 +2,25 @@ import pg from "pg";
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 
+type SeedPrompt = {
+  userId: string;
+  /** Slug of the prompt this one was forked from; must come earlier in the list. */
+  forkOf?: string;
+  type: "prompt" | "persona" | "rules";
+  title: string;
+  slug: string;
+  description: string;
+  content: string;
+  tags: string[];
+  viewCount: number;
+  copyCount: number;
+  downloadCount: number;
+  runCount: number;
+  shareCount: number;
+  starCount: number;
+  daysAgo: number;
+};
+
 const seedPrompts = [
   {
     userId: "seed-user-1",
@@ -423,5 +442,3 @@ async function seed() {
     await pool.end();
   }
 }
-
-seed().catch(console.error);
