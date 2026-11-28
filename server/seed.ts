@@ -21,6 +21,14 @@ type SeedPrompt = {
   daysAgo: number;
 };
 
+const seedUsers = [
+  ["seed-user-1", "demo@agora.test", "mirao", "Mira", "Okafor", "Staff engineer. I write rules for coding agents and then argue with the agents about them."],
+  ["seed-user-2", null, "tomasreyes", "Tomas", "Reyes", "Product and research. Prompts for the documents nobody wants to start."],
+  ["seed-user-3", null, "leenav", "Leena", "Varma", "Analyst turned toolmaker. Mostly personas that ask better questions than I do."],
+  ["seed-user-4", null, "aubrey_f", "Aubrey", "Finch", "Editor. If a prompt makes the writing longer, it isn't finished."],
+  ["seed-user-5", null, "kwame_a", "Kwame", "Asante", "Data engineer in Accra. SQL, pipelines and small teams."],
+] as const;
+
 const seedPrompts = [
   {
     userId: "seed-user-1",
