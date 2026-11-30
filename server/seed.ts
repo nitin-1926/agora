@@ -29,6 +29,24 @@ const seedUsers = [
   ["seed-user-5", null, "kwame_a", "Kwame", "Asante", "Data engineer in Accra. SQL, pipelines and small teams."],
 ] as const;
 
+/** Slug to [score, reason], in the shape the AI scorer produces. */
+const scores: Record<string, [number, string]> = {
+  "senior-typescript-engineer-1": [86, "Clear role with checkable review steps and a defined response style."],
+  "product-requirements-doc-generator-2": [88, "Complete section list, named inputs and a fixed output format."],
+  "research-analyst-agent-3": [82, "Strong method and structure; an example report would help."],
+  "api-endpoint-documentation-writer-4": [90, "Exact format, inputs and constraints, usable without edits."],
+  "creative-writing-coach-5": [76, "Distinct voice and boundaries, though feedback depth is left open."],
+  "sql-query-optimizer-6": [91, "Asks for schema and plan, and fixes the order of the answer."],
+  "ux-review-specialist-7": [84, "Concrete review criteria with severity levels."],
+  "git-commit-message-generator-8": [79, "Good format rules; gives little guidance on explaining the reason."],
+  "meeting-notes-summarizer-9": [74, "Useful structure but generic; missing rules for unclear owners."],
+  "nextjs-app-router-rules-11": [87, "Specific, checkable rules grouped by when they apply."],
+  "plain-writing-rules-12": [81, "Short and concrete, with a final check the writer can run."],
+  "git-commit-messages-that-explain-why-13": [89, "Fixes the parent's gap by asking for the reason first."],
+  "one-week-prd-14": [92, "Tight constraints, a refusal rule and a clear definition of done."],
+  "one-week-prd-internal-tools-15": [85, "Well adapted to its audience with specific, testable sections."],
+};
+
 const seedPrompts = [
   {
     userId: "seed-user-1",
