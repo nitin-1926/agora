@@ -47,6 +47,14 @@ const scores: Record<string, [number, string]> = {
   "one-week-prd-internal-tools-15": [85, "Well adapted to its audience with specific, testable sections."],
 };
 
+const seedComments: [slug: string, userId: string, content: string, reply?: [string, string]][] = [
+  ["git-commit-message-generator-8", "seed-user-1", "Works well, but it kept describing the diff back to me. I forked it so it asks for the **reason** first.", ["seed-user-3", "Your version is better. Using that one now."]],
+  ["sql-query-optimizer-6", "seed-user-2", "Pasting the output of `EXPLAIN (ANALYZE, BUFFERS)` along with the query makes a big difference."],
+  ["one-week-prd-14", "seed-user-3", "The \"not this week\" section is the whole trick. Made a version for internal tools.", ["seed-user-5", "Starting from the spreadsheet is a good idea. Borrowing that back."]],
+  ["senior-typescript-engineer-1", "seed-user-5", "I removed the monolith line for our team, the rest I use every day."],
+  ["plain-writing-rules-12", "seed-user-2", "Added this as a system prompt for release notes. They are half as long now."],
+];
+
 const seedPrompts = [
   {
     userId: "seed-user-1",
