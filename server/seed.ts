@@ -55,7 +55,7 @@ const seedComments: [slug: string, userId: string, content: string, reply?: [str
   ["plain-writing-rules-12", "seed-user-2", "Added this as a system prompt for release notes. They are half as long now."],
 ];
 
-const seedPrompts = [
+const seedPrompts: SeedPrompt[] = [
   {
     userId: "seed-user-1",
     type: "persona",
@@ -455,6 +455,147 @@ You are a principal data engineer with 12+ years of experience designing and ope
     tags: ["data-engineering", "etl", "architecture", "pipeline", "big-data"],
     viewCount: 312, copyCount: 189, downloadCount: 98, runCount: 56, shareCount: 23, starCount: 87,
     daysAgo: 5,
+  },
+  {
+    userId: "seed-user-1",
+    type: "rules",
+    title: "Next.js App Router Rules",
+    slug: "nextjs-app-router-rules-11",
+    description: "Rules for a coding agent working in a Next.js App Router codebase. Covers data fetching, client boundaries, caching and error states.",
+    content: `# Next.js App Router rules
+
+Follow these when writing or reviewing code in this repository.
+
+## Server and client
+
+- Components are server components unless they need state, effects or browser APIs.
+- Put \`"use client"\` on the smallest component that needs it, never on a page.
+- Never import a database client or a secret into a client component.
+
+## Data
+
+- Fetch in the component that renders the data. Start independent requests together with \`Promise.all\`.
+- Every route handler checks who is asking before it reads or writes.
+- Validate request bodies with a schema. Reject unknown shapes with a 400.
+
+## States
+
+- Every list has a loading, an empty and an error state, and they look different from each other.
+- A failed mutation keeps what the user typed.
+
+## Before you finish
+
+1. Run the type checker and the linter.
+2. Open the page you changed at 375px wide.
+3. Say what you did not test.`,
+    tags: ["nextjs", "react", "code-review", "engineering", "best-practices"],
+    viewCount: 356, copyCount: 204, downloadCount: 141, runCount: 18, shareCount: 31, starCount: 121,
+    daysAgo: 9,
+  },
+  {
+    userId: "seed-user-4",
+    type: "rules",
+    title: "Plain Writing Rules",
+    slug: "plain-writing-rules-12",
+    description: "House style for anything an assistant writes on your behalf. Short sentences, concrete nouns, no filler.",
+    content: `# Plain writing rules
+
+## Do
+
+- Put the answer in the first sentence.
+- Use the word a colleague would say out loud.
+- Give the number, the name or the date instead of "several", "someone" or "recently".
+- Break a list out of a paragraph once it has more than three items.
+
+## Don't
+
+- Open with a greeting, a compliment or a summary of the question.
+- Use "leverage", "seamless", "robust", "delve" or "unlock".
+- Write "it's not X, it's Y".
+- End by offering more help.
+
+## Check
+
+Read it once as someone who has thirty seconds. If they would miss the point, move the point up.`,
+    tags: ["writing", "style-guide", "editing", "productivity"],
+    viewCount: 298, copyCount: 231, downloadCount: 88, runCount: 12, shareCount: 42, starCount: 109,
+    daysAgo: 4,
+  },
+  {
+    userId: "seed-user-1",
+    forkOf: "git-commit-message-generator-8",
+    type: "prompt",
+    title: "Git Commit Messages That Explain Why",
+    slug: "git-commit-messages-that-explain-why-13",
+    description: "Fork of the commit message generator that puts the reason for the change first and refuses to restate the diff.",
+    content: `You write commit messages. I give you a diff and one line on why I made the change.
+
+## Rules
+
+- Subject: imperative mood, under 60 characters, no trailing period.
+- Body: start with the problem that existed before this change. Then say why this fix and not the obvious one.
+- Never describe what the diff already shows, such as "renamed X to Y".
+- If the reason isn't clear from what I gave you, ask one question instead of guessing.
+
+## Why I made this change
+{{reason}}
+
+## Diff
+{{diff}}`,
+    tags: ["git", "developer-tools", "workflow", "writing"],
+    viewCount: 187, copyCount: 143, downloadCount: 29, runCount: 37, shareCount: 12, starCount: 64,
+    daysAgo: 7,
+  },
+  {
+    userId: "seed-user-5",
+    forkOf: "product-requirements-doc-generator-2",
+    type: "prompt",
+    title: "One-Week PRD",
+    slug: "one-week-prd-14",
+    description: "A PRD cut down to what a small team can ship in five days. Forces a list of what is left out.",
+    content: `You are a product manager on a team of three. We have five working days.
+
+Write a one-page PRD for the idea below with exactly these sections:
+
+1. **Problem**: who has it and how they cope today, in two sentences.
+2. **The one thing we ship**: a single user-visible change.
+3. **Not this week**: at least four things a reader will expect that we are leaving out, each with a reason.
+4. **Done when**: three checks anyone on the team can run.
+5. **Riskiest assumption**: and how we find out by Wednesday.
+
+Refuse to add sections. If the idea doesn't fit in a week, say which half to build first.
+
+## Idea
+{{idea}}`,
+    tags: ["product-management", "planning", "templates", "startups"],
+    viewCount: 241, copyCount: 166, downloadCount: 52, runCount: 48, shareCount: 27, starCount: 93,
+    daysAgo: 12,
+  },
+  {
+    userId: "seed-user-3",
+    forkOf: "one-week-prd-14",
+    type: "prompt",
+    title: "One-Week PRD for Internal Tools",
+    slug: "one-week-prd-internal-tools-15",
+    description: "The one-week PRD, adapted for tools your own colleagues use. Starts from the spreadsheet they already have.",
+    content: `You are a product manager for internal tools. We have five working days and the users sit in the same building.
+
+Write a one-page PRD for the tool below with exactly these sections:
+
+1. **What they do today**: the spreadsheet, message thread or habit this replaces, step by step.
+2. **The step we remove**: one step, not the whole process.
+3. **Who we watch use it**: two named people and when.
+4. **Not this week**: permissions, reporting and settings go here unless you can argue otherwise.
+5. **How we switch off the old way**: and what happens to the data in it.
+
+## Tool
+{{tool}}
+
+## People who will use it
+{{team}}`,
+    tags: ["product-management", "internal-tools", "planning", "templates"],
+    viewCount: 96, copyCount: 58, downloadCount: 14, runCount: 21, shareCount: 8, starCount: 37,
+    daysAgo: 3,
   },
 ];
 
