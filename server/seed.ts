@@ -1,3 +1,12 @@
+/**
+ * Demo data: five creators, their prompts, forks, stars, runs and comments.
+ * Safe to run again; anything already there is skipped. The numbers are made up.
+ *
+ *   npm run db:seed
+ *
+ * Set SEED_DEMO_PASSWORD to also be able to log in as demo@agora.test.
+ */
+import bcrypt from "bcryptjs";
 import pg from "pg";
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
@@ -602,16 +611,95 @@ Write a one-page PRD for the tool below with exactly these sections:
 async function seed() {
   const client = await pool.connect();
   try {
-    for (const p of seedPrompts) {
-      const pubDate = new Date(Date.now() - p.daysAgo * 24 * 60 * 60 * 1000);
+    await client.query("BEGIN");
+    const password = process.env.SEED_DEMO_PASSWORD;
+    const passwordHash = password ? await bcrypt.hash(password, 10) : null;
+    for (const [id, email, handle, firstName, lastName, bio] of seedUsers) {
       await client.query(
-        `INSERT INTO prompts (user_id, type, title, slug, description, content, tags, status, view_count, copy_count, download_count, run_count, share_count, star_count, published_at, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'published', $8, $9, $10, $11, $12, $13, $14, $14, $14)
+        `INSERT INTO users (id, email, handle, first_name, last_name, bio, email_verified, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $2::varchar IS NOT NULL, NOW() - INTERVAL '60 days', NOW())
          ON CONFLICT DO NOTHING`,
-        [p.userId, p.type, p.title, p.slug, p.description, p.content, p.tags, p.viewCount, p.copyCount, p.downloadCount, p.runCount, p.shareCount, p.starCount, pubDate]
+        [id, email, handle, firstName, lastName, bio]
       );
     }
-    console.log("Seed complete!");
+    if (passwordHash) {
+      await client.query("UPDATE users SET password_hash = $1 WHERE id = 'seed-user-1'", [passwordHash]);
+    }
+
+    const ids = new Map<string, number>();
+    let added = 0;
+    for (const p of seedPrompts) {
+      const existing = await client.query("SELECT id FROM prompts WHERE slug = $1", [p.slug]);
+      if (existing.rows[0]) {
+        ids.set(p.slug, existing.rows[0].id);
+        continue;
+      }
+      const publishedAt = new Date(Date.now() - p.daysAgo * 86_400_000).toISOString();
+      const [score, rationale] = scores[p.slug] ?? [null, null];
+      const parentId = p.forkOf ? ids.get(p.forkOf) : null;
+      const inserted = await client.query(
+        `INSERT INTO prompts (user_id, type, title, slug, description, content, tags, status,
+           view_count, copy_count, download_count, run_count, share_count, star_count,
+           quality_score, quality_score_rationale, quality_scored_at,
+           forked_from_id, original_creator_id, published_at, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'published', $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
+           (SELECT COALESCE(original_creator_id, user_id) FROM prompts WHERE id = $17), $16, $16, $16)
+         RETURNING id`,
+        [
+          p.userId, p.type, p.title, p.slug, p.description, p.content, p.tags,
+          p.viewCount, p.copyCount, p.downloadCount, p.runCount, p.shareCount, p.starCount,
+          score, rationale, publishedAt, parentId,
+        ]
+      );
+      const id: number = inserted.rows[0].id;
+      ids.set(p.slug, id);
+      added++;
+      if (parentId) await client.query("UPDATE prompts SET fork_count = fork_count + 1 WHERE id = $1", [parentId]);
+
+      // Rows behind the counters, spread since publication, so charts and stargazer counts agree with them.
+      await client.query(
+        `INSERT INTO stars (user_id, prompt_id, created_at)
+         SELECT 'seed-fan-' || n, $1, NOW() - RANDOM() * $3 * INTERVAL '1 day' FROM GENERATE_SERIES(1, $2::int) n`,
+        [id, p.starCount, p.daysAgo]
+      );
+      await client.query(
+        `INSERT INTO prompt_runs (user_id, prompt_id, model, provider, user_input, output, credit_cost, created_at)
+         SELECT 'seed-fan-' || n, $1, 'gpt-6-luna', 'openai', 'Demo run', 'Demo output', 0,
+           NOW() - RANDOM() * $3 * INTERVAL '1 day' FROM GENERATE_SERIES(1, $2::int) n`,
+        [id, p.runCount, p.daysAgo]
+      );
+      // The same use, as the creator pool counts it.
+      for (const [event, table] of [["star", "stars"], ["run", "prompt_runs"]]) {
+        await client.query(
+          `INSERT INTO engagement_events (user_id, prompt_id, event, month, created_at)
+           SELECT user_id, prompt_id, $2, TO_CHAR(created_at, 'YYYY-MM'), created_at FROM ${table} WHERE prompt_id = $1
+           ON CONFLICT DO NOTHING`,
+          [id, event]
+        );
+      }
+    }
+
+    // Only on a first run, so a second one doesn't post the comments again.
+    if (added === seedPrompts.length) {
+      for (const [slug, userId, content, reply] of seedComments) {
+        const { rows } = await client.query(
+          "INSERT INTO comments (user_id, prompt_id, content, created_at) VALUES ($1, $2, $3, NOW() - INTERVAL '2 days') RETURNING id",
+          [userId, ids.get(slug), content]
+        );
+        if (reply) {
+          await client.query(
+            "INSERT INTO comments (user_id, prompt_id, parent_id, content, created_at) VALUES ($1, $2, $3, $4, NOW() - INTERVAL '1 day')",
+            [reply[0], ids.get(slug), rows[0].id, reply[1]]
+          );
+        }
+      }
+    }
+    await client.query("COMMIT");
+    console.log(`Seeded ${added} prompts (${seedPrompts.length - added} were already there).`);
+    if (password) console.log("Demo login: demo@agora.test");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
   } finally {
     client.release();
     await pool.end();
