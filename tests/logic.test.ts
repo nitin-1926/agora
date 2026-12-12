@@ -41,3 +41,15 @@ test("a model stream writes its text", async () => {
   ]);
   assert.equal(out, "hello");
 });
+
+test("an answer that hits the length limit is reported as cut off", async () => {
+  const parts = [
+    { type: "text-start", id: "1" },
+    { type: "text-delta", id: "1", delta: "half" },
+    { type: "text-end", id: "1" },
+    { ...finish, finishReason: { unified: "length", raw: "length" } },
+  ];
+  const run = (chunks: Part[]) => streamModel({ model: modelSaying(chunks) }, { user: "hi", maxOutputTokens: 10 }, () => {});
+  assert.equal(await run(parts), true);
+  assert.equal(await run([...parts.slice(0, 3), finish]), false);
+});
