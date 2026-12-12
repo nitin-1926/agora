@@ -1,4 +1,7 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
 import { MockLanguageModelV3, simulateReadableStream } from "ai/test";
+import { streamModel } from "@/server/gateway";
 
 type Part = Record<string, unknown> & { type: string };
 
@@ -14,3 +17,16 @@ const finish: Part = {
     outputTokens: { total: 1, text: 1, reasoning: 0 },
   },
 };
+const collect = async (parts: Part[]) => {
+  let out = "";
+  await streamModel({ model: modelSaying(parts) }, { user: "hi", maxOutputTokens: 10 }, (t) => (out += t));
+  return out;
+};
+
+test("a model that never says a word is given up on", async () => {
+  const silent = new MockLanguageModelV3({
+    doStream: ({ abortSignal }) =>
+      new Promise((_, reject) => abortSignal?.addEventListener("abort", () => reject(abortSignal.reason))),
+  });
+  await assert.rejects(streamModel({ model: silent }, { user: "hi", maxOutputTokens: 10 }, () => {}, 20));
+});
