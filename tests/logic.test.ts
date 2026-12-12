@@ -30,3 +30,14 @@ test("a model that never says a word is given up on", async () => {
   });
   await assert.rejects(streamModel({ model: silent }, { user: "hi", maxOutputTokens: 10 }, () => {}, 20));
 });
+
+test("a model stream writes its text", async () => {
+  const out = await collect([
+    { type: "text-start", id: "1" },
+    { type: "text-delta", id: "1", delta: "hel" },
+    { type: "text-delta", id: "1", delta: "lo" },
+    { type: "text-end", id: "1" },
+    finish,
+  ]);
+  assert.equal(out, "hello");
+});
