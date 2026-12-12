@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MockLanguageModelV3, simulateReadableStream } from "ai/test";
 import { streamModel } from "@/server/gateway";
+import { readJson } from "@/server/http";
 
 type Part = Record<string, unknown> & { type: string };
 
@@ -52,4 +53,16 @@ test("an answer that hits the length limit is reported as cut off", async () => 
   const run = (chunks: Part[]) => streamModel({ model: modelSaying(chunks) }, { user: "hi", maxOutputTokens: 10 }, () => {});
   assert.equal(await run(parts), true);
   assert.equal(await run([...parts.slice(0, 3), finish]), false);
+});
+
+test("only JSON requests are read, so another site's form can't log someone in", async () => {
+  const post = (type: string) =>
+    readJson(new Request("http://x", { method: "POST", headers: { "content-type": type }, body: '{"a":1}' }));
+  assert.deepEqual(await post("application/json"), { a: 1 });
+  assert.equal(await post("text/plain"), null);
+});
+
+test("a provider error or an empty answer throws instead of looking finished", async () => {
+  await assert.rejects(collect([{ type: "error", error: new Error("quota") }]), /quota/);
+  await assert.rejects(collect([finish]), /no text/);
 });
