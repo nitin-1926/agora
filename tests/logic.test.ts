@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MockLanguageModelV3, simulateReadableStream } from "ai/test";
+import { z } from "zod";
+import { parseJsonReply, runScoresSchema } from "@/server/ai";
 import { streamModel } from "@/server/gateway";
 import { readJson } from "@/server/http";
 
@@ -65,4 +67,14 @@ test("only JSON requests are read, so another site's form can't log someone in",
 test("a provider error or an empty answer throws instead of looking finished", async () => {
   await assert.rejects(collect([{ type: "error", error: new Error("quota") }]), /quota/);
   await assert.rejects(collect([finish]), /no text/);
+});
+
+test("scores are read from fenced JSON, clamped, and zero survives", () => {
+  assert.deepEqual(
+    parseJsonReply(runScoresSchema, 'Sure:\n```json\n{"relevance": 0, "coherence": 140, "helpfulness": 71.6}\n```'),
+    { relevance: 0, coherence: 100, helpfulness: 72 }
+  );
+  assert.deepEqual(parseJsonReply(z.array(z.number()), "Ranked: [2, 1]"), [2, 1]);
+  assert.equal(parseJsonReply(runScoresSchema, '{"relevance": "high"}'), null);
+  assert.equal(parseJsonReply(runScoresSchema, "{not json}"), null);
 });
