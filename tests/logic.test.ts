@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MockLanguageModelV3, simulateReadableStream } from "ai/test";
 import { z } from "zod";
+import { extractVariables, fillVariables, splitVariables } from "@shared/variables";
 import { parseJsonReply, runScoresSchema } from "@/server/ai";
 import { streamModel } from "@/server/gateway";
 import { readJson } from "@/server/http";
@@ -77,4 +78,18 @@ test("scores are read from fenced JSON, clamped, and zero survives", () => {
   assert.deepEqual(parseJsonReply(z.array(z.number()), "Ranked: [2, 1]"), [2, 1]);
   assert.equal(parseJsonReply(runScoresSchema, '{"relevance": "high"}'), null);
   assert.equal(parseJsonReply(runScoresSchema, "{not json}"), null);
+});
+
+test("variables are found once each and filled only when given", () => {
+  const text = "Hi {{ name }}, about {{topic}} and {{name}}";
+  assert.deepEqual(extractVariables(text), ["name", "topic"]);
+  assert.equal(fillVariables(text, { name: "Mira $&" }), "Hi Mira $&, about {{topic}} and Mira $&");
+  assert.equal(fillVariables("{{constructor}}", {}), "{{constructor}}");
+});
+
+test("splitting around variables loses no text", () => {
+  const text = "{{a}} then {{ b }}.";
+  const parts = splitVariables(text);
+  assert.equal(parts.map((p) => p.text).join(""), text);
+  assert.deepEqual(parts.filter((p) => p.variable).map((p) => p.text), ["{{a}}", "{{ b }}"]);
 });
