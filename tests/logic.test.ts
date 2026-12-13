@@ -6,6 +6,8 @@ import { extractVariables, fillVariables, splitVariables } from "@shared/variabl
 import { parseJsonReply, runScoresSchema } from "@/server/ai";
 import { streamModel } from "@/server/gateway";
 import { readJson } from "@/server/http";
+import { exploreHref, readFilters } from "@/lib/filters";
+import { parseSSE } from "@/lib/streaming";
 
 type Part = Record<string, unknown> & { type: string };
 
@@ -92,4 +94,23 @@ test("splitting around variables loses no text", () => {
   const parts = splitVariables(text);
   assert.equal(parts.map((p) => p.text).join(""), text);
   assert.deepEqual(parts.filter((p) => p.variable).map((p) => p.text), ["{{a}}", "{{ b }}"]);
+});
+
+test("explore filters ignore unknown values and survive a round trip", () => {
+  const junk = readFilters({ sort: "constructor", type: "x", q: ["a", "b"], tag: "  " });
+  assert.equal(exploreHref(junk), "/explore");
+  assert.equal(exploreHref(readFilters({ sort: "newest", tag: "c++" })), "/explore?sort=newest&tag=c%2B%2B");
+});
+
+test("stream events survive being split anywhere, even inside a character", async () => {
+  const bytes = new TextEncoder().encode('data: {"t":"é"}\n\ndata: {"t":"2"}\n\n');
+  const body = new ReadableStream<Uint8Array>({
+    start(c) {
+      for (const byte of bytes) c.enqueue(Uint8Array.of(byte));
+      c.close();
+    },
+  });
+  const seen: unknown[] = [];
+  for await (const event of parseSSE(body)) seen.push(event);
+  assert.deepEqual(seen, [{ t: "é" }, { t: "2" }]);
 });
