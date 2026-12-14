@@ -5,7 +5,7 @@ import { z } from "zod";
 import { extractVariables, fillVariables, splitVariables } from "@shared/variables";
 import { parseJsonReply, runScoresSchema } from "@/server/ai";
 import { streamModel } from "@/server/gateway";
-import { readJson } from "@/server/http";
+import { HttpError, parsePage, readJson, requireId } from "@/server/http";
 import { exploreHref, readFilters } from "@/lib/filters";
 import { parseSSE } from "@/lib/streaming";
 
@@ -113,4 +113,13 @@ test("stream events survive being split anywhere, even inside a character", asyn
   const seen: unknown[] = [];
   for await (const event of parseSSE(body)) seen.push(event);
   assert.deepEqual(seen, [{ t: "é" }, { t: "2" }]);
+});
+
+test("ids and paging reject junk", () => {
+  assert.equal(requireId("12"), 12);
+  for (const bad of ["12abc", "0", "-1", "99999999999", ""]) assert.throws(() => requireId(bad), HttpError);
+  const page = (q: string) => parsePage(new URLSearchParams(q));
+  assert.deepEqual(page("limit=abc&offset=-5"), { limit: 20, offset: 0 });
+  assert.deepEqual(page("limit=-1"), { limit: 1, offset: 0 });
+  assert.deepEqual(page("limit=99999&offset=40"), { limit: 50, offset: 40 });
 });
