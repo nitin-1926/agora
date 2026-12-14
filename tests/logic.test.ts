@@ -5,7 +5,8 @@ import { z } from "zod";
 import { extractVariables, fillVariables, splitVariables } from "@shared/variables";
 import { parseJsonReply, runScoresSchema } from "@/server/ai";
 import { streamModel } from "@/server/gateway";
-import { HttpError, parsePage, readJson, requireId } from "@/server/http";
+import { HttpError, dataUrlImage, parsePage, readJson, requireId } from "@/server/http";
+import { createPromptSchema, profileSchema } from "@/server/routes/helpers";
 import { exploreHref, readFilters } from "@/lib/filters";
 import { parseSSE } from "@/lib/streaming";
 
@@ -122,4 +123,15 @@ test("ids and paging reject junk", () => {
   assert.deepEqual(page("limit=abc&offset=-5"), { limit: 20, offset: 0 });
   assert.deepEqual(page("limit=-1"), { limit: 1, offset: 0 });
   assert.deepEqual(page("limit=99999&offset=40"), { limit: 50, offset: 40 });
+});
+
+test("images must be inline rasters", () => {
+  const png = "data:image/png;base64,iVBORw0KGgo=";
+  assert.equal(dataUrlImage(png, "public").headers.get("content-type"), "image/png");
+  assert.throws(() => dataUrlImage("data:text/html;base64,PGI+", "public"), HttpError);
+  const cover = (coverImage: string) => createPromptSchema.safeParse({ title: "t", coverImage }).success;
+  assert.ok(cover(png));
+  assert.ok(!cover("https://example.com/pixel.gif"));
+  assert.ok(!cover("data:image/svg+xml;base64,PHN2Zz4="));
+  assert.ok(!profileSchema.safeParse({ bannerUrl: "javascript:alert(1)" }).success);
 });
