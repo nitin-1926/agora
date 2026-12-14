@@ -8,6 +8,7 @@ import { streamModel } from "@/server/gateway";
 import { HttpError, dataUrlImage, parsePage, readJson, requireId } from "@/server/http";
 import { createPromptSchema, profileSchema } from "@/server/routes/helpers";
 import { exploreHref, readFilters } from "@/lib/filters";
+import { safeReturnTo } from "@/lib/navigation";
 import { parseSSE } from "@/lib/streaming";
 
 type Part = Record<string, unknown> & { type: string };
@@ -134,4 +135,15 @@ test("images must be inline rasters", () => {
   assert.ok(!cover("https://example.com/pixel.gif"));
   assert.ok(!cover("data:image/svg+xml;base64,PHN2Zz4="));
   assert.ok(!profileSchema.safeParse({ bannerUrl: "javascript:alert(1)" }).success);
+});
+
+test("tags are cleaned and deduplicated", () => {
+  assert.deepEqual(createPromptSchema.parse({ title: "t", tags: ["AI", "ai ", "<b>x</b>"] }).tags, ["ai", "x"]);
+});
+
+test("login only returns to pages on this site", () => {
+  assert.equal(safeReturnTo("/run?promptId=5#x"), "/run?promptId=5#x");
+  for (const bad of ["https://evil.example", "//evil.example", "/\\evil.example", "javascript:alert(1)", null, ""]) {
+    assert.equal(safeReturnTo(bad), "/");
+  }
 });
