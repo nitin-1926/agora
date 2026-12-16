@@ -15,3 +15,16 @@ const says = (text: string, stop?: string) =>
     { type: "content_block_stop", index: 0 },
     ...(stop ? [{ type: "message_delta", delta: { stop_reason: stop }, usage: { output_tokens: 1 } }, { type: "message_stop" }] : []),
   ] as { type: string }[]);
+/** 400 rather than 500, so the last model isn't retried with a wait. */
+const broken = () => Response.json({ type: "error", error: { type: "invalid_request_error", message: "no" } }, { status: 400 });
+
+/** Answers the first call with the first reply, and so on. */
+function replies(...queue: (() => Response)[]) {
+  seen = [];
+  globalThis.fetch = async (url, init) => {
+    seen.push({ url: String(url), headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) });
+    const next = queue.shift();
+    if (!next) throw new Error("Unexpected call");
+    return next();
+  };
+}
