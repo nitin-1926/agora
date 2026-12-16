@@ -1,3 +1,6 @@
+import { beforeEach } from "node:test";
+import { askGateway } from "@/server/gateway";
+
 type Seen = { url: string; headers: Headers; body: { model: string; output_config?: { effort: string } } };
 let seen: Seen[] = [];
 
@@ -28,3 +31,18 @@ function replies(...queue: (() => Response)[]) {
     return next();
   };
 }
+
+const ask = (write?: (text: string) => void) =>
+  askGateway("test", { user: "secret prompt", maxOutputTokens: 100, totalMs: 5_000 }, (text) => text || null, write);
+const logs: string[] = [];
+
+beforeEach(() => {
+  Object.assign(process.env, {
+    CLOUDFLARE_ACCOUNT_ID: "acct",
+    CLOUDFLARE_AI_GATEWAY_TOKEN: "gateway-token",
+    ANTHROPIC_API_KEY: "sk-provider-key",
+    ANTHROPIC_BASE_URL: "https://elsewhere.example",
+  });
+  logs.length = 0;
+  console.error = (...args: unknown[]) => void logs.push(args.map(String).join(" "));
+});
