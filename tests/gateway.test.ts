@@ -1,5 +1,6 @@
-import { beforeEach } from "node:test";
-import { askGateway } from "@/server/gateway";
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import { GATEWAY_MODELS, askGateway } from "@/server/gateway";
 
 type Seen = { url: string; headers: Headers; body: { model: string; output_config?: { effort: string } } };
 let seen: Seen[] = [];
@@ -45,4 +46,21 @@ beforeEach(() => {
   });
   logs.length = 0;
   console.error = (...args: unknown[]) => void logs.push(args.map(String).join(" "));
+});
+
+test("a gateway call carries the gateway's headers and no provider key", async () => {
+  replies(() => says("hi", "end_turn"));
+  assert.equal(await ask(), "hi");
+  const [{ url, headers, body }] = seen;
+  assert.equal(url, "https://api.cloudflare.com/client/v4/accounts/acct/ai/v1/messages");
+  assert.equal(headers.get("authorization"), "Bearer gateway-token");
+  assert.equal(headers.get("cf-aig-gateway-id"), "personal");
+  assert.equal(headers.get("cf-aig-collect-log-payload"), "false");
+  const metadata = JSON.parse(headers.get("cf-aig-metadata")!);
+  assert.equal(metadata.project, "agora");
+  assert.equal(metadata.feature, "test");
+  assert.equal(headers.get("x-api-key"), null);
+  assert.ok(!JSON.stringify([...headers]).includes("sk-provider-key"));
+  assert.equal(body.model, GATEWAY_MODELS[0]);
+  assert.equal(body.output_config?.effort, "low");
 });
