@@ -64,3 +64,13 @@ test("a gateway call carries the gateway's headers and no provider key", async (
   assert.equal(body.model, GATEWAY_MODELS[0]);
   assert.equal(body.output_config?.effort, "low");
 });
+
+test("one failure moves to the second model, two to the third", async () => {
+  replies(broken, () => says("second", "end_turn"));
+  assert.equal(await ask(), "second");
+  replies(broken, () => says("", "end_turn"), () => says("third", "end_turn"));
+  assert.equal(await ask(), "third");
+  assert.deepEqual(seen.map((s) => s.body.model), [...GATEWAY_MODELS]);
+  assert.ok(logs.some((l) => l.includes(GATEWAY_MODELS[0]) && l.includes("HTTP 400")));
+  assert.ok(!logs.join().includes("secret prompt"));
+});
