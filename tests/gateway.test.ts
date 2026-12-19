@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { GATEWAY_MODELS, askGateway } from "@/server/gateway";
+import { GATEWAY_MODELS, askGateway, streamModel } from "@/server/gateway";
+import { modelWithKey } from "@/server/playground";
 
 type Seen = { url: string; headers: Headers; body: { model: string; output_config?: { effort: string } } };
 let seen: Seen[] = [];
@@ -115,4 +116,22 @@ test("the time limit covers all models together, and leaving stops the call", as
   setTimeout(() => gone.abort(), 20);
   await assert.rejects(askGateway("test", { ...options, totalMs: 5_000, signal: gone.signal }, (t) => t));
   assert.equal(seen.length, 2);
+});
+
+test("a visitor's key goes only to its own provider, whatever the environment says", async () => {
+  process.env.OPENAI_BASE_URL = "https://elsewhere.example";
+  for (const [model, host] of [
+    ["claude-sonnet-5-6", "api.anthropic.com"],
+    ["gemini-3.8-flash", "generativelanguage.googleapis.com"],
+    ["gpt-6-luna", "api.openai.com"],
+  ] as const) {
+    replies(broken);
+    await assert.rejects(
+      streamModel(modelWithKey(model, "visitor-key"), { user: "x", maxOutputTokens: 10 }, () => {})
+    );
+    assert.equal(new URL(seen[0].url).host, host);
+    assert.ok(!seen[0].url.includes("visitor-key"));
+    const sent = JSON.stringify([...seen[0].headers]);
+    assert.ok(sent.includes("visitor-key") && !sent.includes("gateway-token") && !sent.includes("sk-provider-key"));
+  }
 });
