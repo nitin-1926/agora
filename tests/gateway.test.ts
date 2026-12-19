@@ -85,3 +85,13 @@ test("when every model fails the call fails, after one try each", async () => {
   await assert.rejects(ask(), /got no answer/);
   assert.equal(seen.length, 3);
 });
+
+test("an answer cut off after its first words never switches models", async () => {
+  for (const stop of ["max_tokens", undefined]) {
+    let shown = "";
+    replies(() => says("half", stop), () => says("other", "end_turn"));
+    await assert.rejects(ask((text) => (shown += text)));
+    assert.equal(shown, "half");
+    assert.equal(seen.length, 1);
+  }
+});
