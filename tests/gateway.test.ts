@@ -95,3 +95,24 @@ test("an answer cut off after its first words never switches models", async () =
     assert.equal(seen.length, 1);
   }
 });
+
+test("text nobody saw yet can still be replaced by the next model", async () => {
+  replies(() => says("half", "max_tokens"), () => says("whole", "end_turn"));
+  assert.equal(await ask(), "whole");
+});
+
+test("the time limit covers all models together, and leaving stops the call", async () => {
+  const hang: typeof fetch = (_url, init) => {
+    seen.push({} as Seen);
+    return new Promise((_, reject) => init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason)));
+  };
+  seen = [];
+  globalThis.fetch = hang;
+  const options = { user: "x", maxOutputTokens: 10 };
+  await assert.rejects(askGateway("test", { ...options, totalMs: 30 }, (t) => t));
+  assert.equal(seen.length, 1);
+  const gone = new AbortController();
+  setTimeout(() => gone.abort(), 20);
+  await assert.rejects(askGateway("test", { ...options, totalMs: 5_000, signal: gone.signal }, (t) => t));
+  assert.equal(seen.length, 2);
+});
