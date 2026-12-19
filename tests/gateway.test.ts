@@ -74,3 +74,14 @@ test("one failure moves to the second model, two to the third", async () => {
   assert.ok(logs.some((l) => l.includes(GATEWAY_MODELS[0]) && l.includes("HTTP 400")));
   assert.ok(!logs.join().includes("secret prompt"));
 });
+
+test("a refusal counts as a failure", async () => {
+  replies(() => says("", "refusal"), () => says("ok", "end_turn"));
+  assert.equal(await ask(), "ok");
+});
+
+test("when every model fails the call fails, after one try each", async () => {
+  replies(broken, broken, broken);
+  await assert.rejects(ask(), /got no answer/);
+  assert.equal(seen.length, 3);
+});
