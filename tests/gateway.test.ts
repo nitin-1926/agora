@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { sharePool } from "@shared/economy";
 import { GATEWAY_MODELS, askGateway, streamModel } from "@/server/gateway";
 import { modelWithKey } from "@/server/playground";
 
@@ -134,4 +135,10 @@ test("a visitor's key goes only to its own provider, whatever the environment sa
     const sent = JSON.stringify([...seen[0].headers]);
     assert.ok(sent.includes("visitor-key") && !sent.includes("gateway-token") && !sent.includes("sk-provider-key"));
   }
+});
+
+test("the pool is split by points and never overspent", () => {
+  const split = sharePool([{ score: 1 }, { score: 1 }, { score: 1 }], 100);
+  assert.deepEqual(split.map((s) => s.amount), [33, 33, 33]);
+  assert.deepEqual(sharePool([{ score: 0 }], 100).map((s) => s.amount), [0]);
 });
