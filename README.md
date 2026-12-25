@@ -13,3 +13,28 @@ An open library of AI prompts, agent personas and rules files. Read one, run it 
 - **Creator pages and stats.** Stars, runs and views over 30 days, run history and a credit ledger.
 
 Billing isn't connected: credit packs are free to claim once, and payout requests are recorded but not paid.
+
+## Run it
+
+You need Node 20.9 or newer and a Postgres database.
+
+```bash
+npm install
+cp .env.example .env     # then fill it in, see below
+npm run db:push          # creates the tables
+npm run db:seed          # optional demo content; add SEED_DEMO_PASSWORD=... to log in as demo@agora.test
+npm run dev
+```
+
+`db:push` and `db:seed` write to whatever `DATABASE_URL` points at.
+
+| Variable | Needed for |
+|---|---|
+| `DATABASE_URL` | Everything |
+| `SESSION_PASSWORD` | Signing in. At least 32 random characters: `openssl rand -base64 32` |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_GATEWAY_TOKEN` | Enhance, scores and rankings. They go through a Cloudflare AI Gateway that holds the provider keys |
+| `API_KEY_SECRET` | Encrypting the keys visitors save for the playground. `openssl rand -base64 32` |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Emailing codes. Without them, `npm run dev` prints the code in the terminal |
+| `NEXT_PUBLIC_APP_ORIGIN` | Absolute links in the sitemap and share images |
+
+`.env.local` overrides `.env`, including with empty values.
