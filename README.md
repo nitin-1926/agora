@@ -58,3 +58,12 @@ Some details that took care:
 - Runs stream over server-sent events. Closing the tab cancels the model call.
 - Agora's own AI calls try three models in turn (`server/gateway.ts`), but never switch once text is on screen.
 - Visitors' API keys are encrypted with AES-256-GCM, tied to their account, and never sent back or logged.
+
+## Checks
+
+```bash
+npm run check    # types
+npm run lint
+npm test         # set TEST_DATABASE_URL to a throwaway database to include the storage tests
+npm run build
+```
