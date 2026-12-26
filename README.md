@@ -38,3 +38,23 @@ npm run dev
 | `NEXT_PUBLIC_APP_ORIGIN` | Absolute links in the sitemap and share images |
 
 `.env.local` overrides `.env`, including with empty values.
+
+## How it's built
+
+Next.js 15 (App Router), React 18, TypeScript, Tailwind, TanStack Query, Drizzle on Postgres, iron-session, and the Vercel AI SDK.
+
+| Path | Holds |
+|---|---|
+| `app/` | Routes. Public pages are rendered on the server; `app/api/` files are one-line wrappers |
+| `server/` | Route logic, database access (`storage.ts`), AI calls, mail, rate limits |
+| `screens/`, `components/`, `hooks/`, `lib/` | The interface |
+| `shared/` | Database schema and the types both sides use |
+| `docs/adr/` | Decisions worth explaining |
+
+Some details that took care:
+
+- Credits, stars and one-time codes are single conditional SQL statements, so parallel requests can't overdraw, double count or reuse them.
+- Every way to reach a prompt goes through the same "can this person read it" rule, so drafts don't leak through collections, forks, comments or share images.
+- Runs stream over server-sent events. Closing the tab cancels the model call.
+- Agora's own AI calls try three models in turn (`server/gateway.ts`), but never switch once text is on screen.
+- Visitors' API keys are encrypted with AES-256-GCM, tied to their account, and never sent back or logged.
