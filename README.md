@@ -2,6 +2,8 @@
 
 An open library of AI prompts, agent personas and rules files. Read one, run it on current models with your own API key, fork it, and the original author stays credited however many forks deep it goes.
 
+![The Agora landing page](docs/landing.png)
+
 ## What it does
 
 - **Browse without an account.** Search, filter by type or tag, and sort by trending, top rated or most starred.
@@ -13,6 +15,8 @@ An open library of AI prompts, agent personas and rules files. Read one, run it 
 - **Creator pages and stats.** Stars, runs and views over 30 days, run history and a credit ledger.
 
 Billing isn't connected: credit packs are free to claim once, and payout requests are recorded but not paid.
+
+![A prompt page showing its lineage and quality review](docs/prompt.png)
 
 ## Run it
 
