@@ -1,6 +1,10 @@
 # Agora
 
+[![CI](https://github.com/nitin-1926/agora/actions/workflows/ci.yml/badge.svg)](https://github.com/nitin-1926/agora/actions/workflows/ci.yml)
+
 An open library of AI prompts, agent personas and rules files. Read one, run it on current models with your own API key, fork it, and the original author stays credited however many forks deep it goes.
+
+Live at [agora.nitingupta.xyz](https://agora.nitingupta.xyz).
 
 ![The Agora landing page](docs/landing.png)
 
@@ -71,3 +75,7 @@ npm run lint
 npm test         # set TEST_DATABASE_URL to a throwaway database to include the storage tests
 npm run build
 ```
+
+## License
+
+[MIT](LICENSE)
