@@ -1,0 +1,108 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Marble greys and one fired-clay accent. Every text pairing below meets WCAG AA. */
+:root {
+  --background: 200 12% 97%;
+  --foreground: 200 16% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 200 16% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 200 16% 11%;
+  --muted: 200 12% 93%;
+  --muted-foreground: 200 8% 38%;
+  --accent: 200 12% 91%;
+  --accent-foreground: 200 16% 11%;
+  --secondary: 200 12% 91%;
+  --secondary-foreground: 200 16% 11%;
+  --primary: 14 78% 41%;
+  --primary-foreground: 0 0% 100%;
+  --destructive: 356 68% 42%;
+  --destructive-foreground: 0 0% 100%;
+  --good: 155 60% 25%;
+  --warn: 35 90% 28%;
+  --border: 200 10% 87%;
+  --input: 200 8% 56%;
+  --ring: 14 78% 41%;
+  --stone: 200 9% 88%;
+  --stone-ink: 200 9% 36%;
+  --stone-light: 0 0% 100% / 0.75;
+  --chart-1: 14 78% 41%;
+  --chart-2: 205 73% 42%;
+  --radius: 0.5rem;
+  color-scheme: light;
+}
+
+.dark {
+  --background: 200 9% 8%;
+  --foreground: 200 10% 93%;
+  --card: 200 8% 11%;
+  --card-foreground: 200 10% 93%;
+  --popover: 200 8% 13%;
+  --popover-foreground: 200 10% 93%;
+  --muted: 200 7% 16%;
+  --muted-foreground: 200 7% 65%;
+  --accent: 200 7% 18%;
+  --accent-foreground: 200 10% 93%;
+  --secondary: 200 7% 18%;
+  --secondary-foreground: 200 10% 93%;
+  --primary: 14 76% 60%;
+  --primary-foreground: 14 40% 9%;
+  --destructive: 356 75% 66%;
+  --destructive-foreground: 356 40% 9%;
+  --good: 155 45% 60%;
+  --warn: 38 75% 62%;
+  --border: 200 7% 20%;
+  --input: 200 6% 42%;
+  --ring: 14 76% 60%;
+  --stone: 200 7% 17%;
+  --stone-ink: 200 7% 66%;
+  --stone-light: 0 0% 0% / 0.6;
+  --chart-1: 14 70% 56%;
+  --chart-2: 206 64% 53%;
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  input[type="search"]::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Letters cut on a grid, the way Athenian stonecutters set public decrees. */
+  .inscription {
+    @apply overflow-hidden bg-stone font-mono uppercase text-stone-ink;
+    letter-spacing: 0.5em;
+    line-height: 1.9;
+    word-break: break-all;
+    text-shadow: 0 1px 0 hsl(var(--stone-light));
+  }
+
+  .inscription mark,
+  .variable {
+    @apply bg-transparent font-medium text-primary;
+  }
+}

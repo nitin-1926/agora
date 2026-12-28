@@ -1,8 +1,70 @@
+/**
+ * Demo data: five creators, their prompts, forks, stars, runs and comments.
+ * Safe to run again; anything already there is skipped. The numbers are made up.
+ *
+ *   npm run db:seed
+ *
+ * Set SEED_DEMO_PASSWORD to also be able to log in as demo@agora.test.
+ */
+import bcrypt from "bcryptjs";
 import pg from "pg";
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 
-const seedPrompts = [
+type SeedPrompt = {
+  userId: string;
+  /** Slug of the prompt this one was forked from; must come earlier in the list. */
+  forkOf?: string;
+  type: "prompt" | "persona" | "rules";
+  title: string;
+  slug: string;
+  description: string;
+  content: string;
+  tags: string[];
+  viewCount: number;
+  copyCount: number;
+  downloadCount: number;
+  runCount: number;
+  shareCount: number;
+  starCount: number;
+  daysAgo: number;
+};
+
+const seedUsers = [
+  ["seed-user-1", "demo@agora.test", "mirao", "Mira", "Okafor", "Staff engineer. I write rules for coding agents and then argue with the agents about them."],
+  ["seed-user-2", null, "tomasreyes", "Tomas", "Reyes", "Product and research. Prompts for the documents nobody wants to start."],
+  ["seed-user-3", null, "leenav", "Leena", "Varma", "Analyst turned toolmaker. Mostly personas that ask better questions than I do."],
+  ["seed-user-4", null, "aubrey_f", "Aubrey", "Finch", "Editor. If a prompt makes the writing longer, it isn't finished."],
+  ["seed-user-5", null, "kwame_a", "Kwame", "Asante", "Data engineer in Accra. SQL, pipelines and small teams."],
+] as const;
+
+/** Slug to [score, reason], in the shape the AI scorer produces. */
+const scores: Record<string, [number, string]> = {
+  "senior-typescript-engineer-1": [86, "Clear role with checkable review steps and a defined response style."],
+  "product-requirements-doc-generator-2": [88, "Complete section list, named inputs and a fixed output format."],
+  "research-analyst-agent-3": [82, "Strong method and structure; an example report would help."],
+  "api-endpoint-documentation-writer-4": [90, "Exact format, inputs and constraints, usable without edits."],
+  "creative-writing-coach-5": [76, "Distinct voice and boundaries, though feedback depth is left open."],
+  "sql-query-optimizer-6": [91, "Asks for schema and plan, and fixes the order of the answer."],
+  "ux-review-specialist-7": [84, "Concrete review criteria with severity levels."],
+  "git-commit-message-generator-8": [79, "Good format rules; gives little guidance on explaining the reason."],
+  "meeting-notes-summarizer-9": [74, "Useful structure but generic; missing rules for unclear owners."],
+  "nextjs-app-router-rules-11": [87, "Specific, checkable rules grouped by when they apply."],
+  "plain-writing-rules-12": [81, "Short and concrete, with a final check the writer can run."],
+  "git-commit-messages-that-explain-why-13": [89, "Fixes the parent's gap by asking for the reason first."],
+  "one-week-prd-14": [92, "Tight constraints, a refusal rule and a clear definition of done."],
+  "one-week-prd-internal-tools-15": [85, "Well adapted to its audience with specific, testable sections."],
+};
+
+const seedComments: [slug: string, userId: string, content: string, reply?: [string, string]][] = [
+  ["git-commit-message-generator-8", "seed-user-1", "Works well, but it kept describing the diff back to me. I forked it so it asks for the **reason** first.", ["seed-user-3", "Your version is better. Using that one now."]],
+  ["sql-query-optimizer-6", "seed-user-2", "Pasting the output of `EXPLAIN (ANALYZE, BUFFERS)` along with the query makes a big difference."],
+  ["one-week-prd-14", "seed-user-3", "The \"not this week\" section is the whole trick. Made a version for internal tools.", ["seed-user-5", "Starting from the spreadsheet is a good idea. Borrowing that back."]],
+  ["senior-typescript-engineer-1", "seed-user-5", "I removed the monolith line for our team, the rest I use every day."],
+  ["plain-writing-rules-12", "seed-user-2", "Added this as a system prompt for release notes. They are half as long now."],
+];
+
+const seedPrompts: SeedPrompt[] = [
   {
     userId: "seed-user-1",
     type: "persona",
@@ -403,25 +465,248 @@ You are a principal data engineer with 12+ years of experience designing and ope
     viewCount: 312, copyCount: 189, downloadCount: 98, runCount: 56, shareCount: 23, starCount: 87,
     daysAgo: 5,
   },
+  {
+    userId: "seed-user-1",
+    type: "rules",
+    title: "Next.js App Router Rules",
+    slug: "nextjs-app-router-rules-11",
+    description: "Rules for a coding agent working in a Next.js App Router codebase. Covers data fetching, client boundaries, caching and error states.",
+    content: `# Next.js App Router rules
+
+Follow these when writing or reviewing code in this repository.
+
+## Server and client
+
+- Components are server components unless they need state, effects or browser APIs.
+- Put \`"use client"\` on the smallest component that needs it, never on a page.
+- Never import a database client or a secret into a client component.
+
+## Data
+
+- Fetch in the component that renders the data. Start independent requests together with \`Promise.all\`.
+- Every route handler checks who is asking before it reads or writes.
+- Validate request bodies with a schema. Reject unknown shapes with a 400.
+
+## States
+
+- Every list has a loading, an empty and an error state, and they look different from each other.
+- A failed mutation keeps what the user typed.
+
+## Before you finish
+
+1. Run the type checker and the linter.
+2. Open the page you changed at 375px wide.
+3. Say what you did not test.`,
+    tags: ["nextjs", "react", "code-review", "engineering", "best-practices"],
+    viewCount: 356, copyCount: 204, downloadCount: 141, runCount: 18, shareCount: 31, starCount: 121,
+    daysAgo: 9,
+  },
+  {
+    userId: "seed-user-4",
+    type: "rules",
+    title: "Plain Writing Rules",
+    slug: "plain-writing-rules-12",
+    description: "House style for anything an assistant writes on your behalf. Short sentences, concrete nouns, no filler.",
+    content: `# Plain writing rules
+
+## Do
+
+- Put the answer in the first sentence.
+- Use the word a colleague would say out loud.
+- Give the number, the name or the date instead of "several", "someone" or "recently".
+- Break a list out of a paragraph once it has more than three items.
+
+## Don't
+
+- Open with a greeting, a compliment or a summary of the question.
+- Use "leverage", "seamless", "robust", "delve" or "unlock".
+- Write "it's not X, it's Y".
+- End by offering more help.
+
+## Check
+
+Read it once as someone who has thirty seconds. If they would miss the point, move the point up.`,
+    tags: ["writing", "style-guide", "editing", "productivity"],
+    viewCount: 298, copyCount: 231, downloadCount: 88, runCount: 12, shareCount: 42, starCount: 109,
+    daysAgo: 4,
+  },
+  {
+    userId: "seed-user-1",
+    forkOf: "git-commit-message-generator-8",
+    type: "prompt",
+    title: "Git Commit Messages That Explain Why",
+    slug: "git-commit-messages-that-explain-why-13",
+    description: "Fork of the commit message generator that puts the reason for the change first and refuses to restate the diff.",
+    content: `You write commit messages. I give you a diff and one line on why I made the change.
+
+## Rules
+
+- Subject: imperative mood, under 60 characters, no trailing period.
+- Body: start with the problem that existed before this change. Then say why this fix and not the obvious one.
+- Never describe what the diff already shows, such as "renamed X to Y".
+- If the reason isn't clear from what I gave you, ask one question instead of guessing.
+
+## Why I made this change
+{{reason}}
+
+## Diff
+{{diff}}`,
+    tags: ["git", "developer-tools", "workflow", "writing"],
+    viewCount: 187, copyCount: 143, downloadCount: 29, runCount: 37, shareCount: 12, starCount: 64,
+    daysAgo: 7,
+  },
+  {
+    userId: "seed-user-5",
+    forkOf: "product-requirements-doc-generator-2",
+    type: "prompt",
+    title: "One-Week PRD",
+    slug: "one-week-prd-14",
+    description: "A PRD cut down to what a small team can ship in five days. Forces a list of what is left out.",
+    content: `You are a product manager on a team of three. We have five working days.
+
+Write a one-page PRD for the idea below with exactly these sections:
+
+1. **Problem**: who has it and how they cope today, in two sentences.
+2. **The one thing we ship**: a single user-visible change.
+3. **Not this week**: at least four things a reader will expect that we are leaving out, each with a reason.
+4. **Done when**: three checks anyone on the team can run.
+5. **Riskiest assumption**: and how we find out by Wednesday.
+
+Refuse to add sections. If the idea doesn't fit in a week, say which half to build first.
+
+## Idea
+{{idea}}`,
+    tags: ["product-management", "planning", "templates", "startups"],
+    viewCount: 241, copyCount: 166, downloadCount: 52, runCount: 48, shareCount: 27, starCount: 93,
+    daysAgo: 12,
+  },
+  {
+    userId: "seed-user-3",
+    forkOf: "one-week-prd-14",
+    type: "prompt",
+    title: "One-Week PRD for Internal Tools",
+    slug: "one-week-prd-internal-tools-15",
+    description: "The one-week PRD, adapted for tools your own colleagues use. Starts from the spreadsheet they already have.",
+    content: `You are a product manager for internal tools. We have five working days and the users sit in the same building.
+
+Write a one-page PRD for the tool below with exactly these sections:
+
+1. **What they do today**: the spreadsheet, message thread or habit this replaces, step by step.
+2. **The step we remove**: one step, not the whole process.
+3. **Who we watch use it**: two named people and when.
+4. **Not this week**: permissions, reporting and settings go here unless you can argue otherwise.
+5. **How we switch off the old way**: and what happens to the data in it.
+
+## Tool
+{{tool}}
+
+## People who will use it
+{{team}}`,
+    tags: ["product-management", "internal-tools", "planning", "templates"],
+    viewCount: 96, copyCount: 58, downloadCount: 14, runCount: 21, shareCount: 8, starCount: 37,
+    daysAgo: 3,
+  },
 ];
 
 async function seed() {
   const client = await pool.connect();
   try {
-    for (const p of seedPrompts) {
-      const pubDate = new Date(Date.now() - p.daysAgo * 24 * 60 * 60 * 1000);
+    await client.query("BEGIN");
+    const password = process.env.SEED_DEMO_PASSWORD;
+    const passwordHash = password ? await bcrypt.hash(password, 10) : null;
+    for (const [id, email, handle, firstName, lastName, bio] of seedUsers) {
       await client.query(
-        `INSERT INTO prompts (user_id, type, title, slug, description, content, tags, status, view_count, copy_count, download_count, run_count, share_count, star_count, published_at, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'published', $8, $9, $10, $11, $12, $13, $14, $14, $14)
+        `INSERT INTO users (id, email, handle, first_name, last_name, bio, email_verified, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $2::varchar IS NOT NULL, NOW() - INTERVAL '60 days', NOW())
          ON CONFLICT DO NOTHING`,
-        [p.userId, p.type, p.title, p.slug, p.description, p.content, p.tags, p.viewCount, p.copyCount, p.downloadCount, p.runCount, p.shareCount, p.starCount, pubDate]
+        [id, email, handle, firstName, lastName, bio]
       );
     }
-    console.log("Seed complete!");
+    if (passwordHash) {
+      await client.query("UPDATE users SET password_hash = $1 WHERE id = 'seed-user-1'", [passwordHash]);
+    }
+
+    const ids = new Map<string, number>();
+    let added = 0;
+    for (const p of seedPrompts) {
+      const existing = await client.query("SELECT id FROM prompts WHERE slug = $1", [p.slug]);
+      if (existing.rows[0]) {
+        ids.set(p.slug, existing.rows[0].id);
+        continue;
+      }
+      const publishedAt = new Date(Date.now() - p.daysAgo * 86_400_000).toISOString();
+      const [score, rationale] = scores[p.slug] ?? [null, null];
+      const parentId = p.forkOf ? ids.get(p.forkOf) : null;
+      const inserted = await client.query(
+        `INSERT INTO prompts (user_id, type, title, slug, description, content, tags, status,
+           view_count, copy_count, download_count, run_count, share_count, star_count,
+           quality_score, quality_score_rationale, quality_scored_at,
+           forked_from_id, original_creator_id, published_at, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'published', $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
+           (SELECT COALESCE(original_creator_id, user_id) FROM prompts WHERE id = $17), $16, $16, $16)
+         RETURNING id`,
+        [
+          p.userId, p.type, p.title, p.slug, p.description, p.content, p.tags,
+          p.viewCount, p.copyCount, p.downloadCount, p.runCount, p.shareCount, p.starCount,
+          score, rationale, publishedAt, parentId,
+        ]
+      );
+      const id: number = inserted.rows[0].id;
+      ids.set(p.slug, id);
+      added++;
+      if (parentId) await client.query("UPDATE prompts SET fork_count = fork_count + 1 WHERE id = $1", [parentId]);
+
+      // Rows behind the counters, spread since publication, so charts and stargazer counts agree with them.
+      await client.query(
+        `INSERT INTO stars (user_id, prompt_id, created_at)
+         SELECT 'seed-fan-' || n, $1, NOW() - RANDOM() * $3 * INTERVAL '1 day' FROM GENERATE_SERIES(1, $2::int) n`,
+        [id, p.starCount, p.daysAgo]
+      );
+      await client.query(
+        `INSERT INTO prompt_runs (user_id, prompt_id, model, provider, user_input, output, credit_cost, created_at)
+         SELECT 'seed-fan-' || n, $1, 'gpt-6-luna', 'openai', 'Demo run', 'Demo output', 0,
+           NOW() - RANDOM() * $3 * INTERVAL '1 day' FROM GENERATE_SERIES(1, $2::int) n`,
+        [id, p.runCount, p.daysAgo]
+      );
+      // The same use, as the creator pool counts it.
+      for (const [event, table] of [["star", "stars"], ["run", "prompt_runs"]]) {
+        await client.query(
+          `INSERT INTO engagement_events (user_id, prompt_id, event, month, created_at)
+           SELECT user_id, prompt_id, $2, TO_CHAR(created_at, 'YYYY-MM'), created_at FROM ${table} WHERE prompt_id = $1
+           ON CONFLICT DO NOTHING`,
+          [id, event]
+        );
+      }
+    }
+
+    // Only on a first run, so a second one doesn't post the comments again.
+    if (added === seedPrompts.length) {
+      for (const [slug, userId, content, reply] of seedComments) {
+        const { rows } = await client.query(
+          "INSERT INTO comments (user_id, prompt_id, content, created_at) VALUES ($1, $2, $3, NOW() - INTERVAL '2 days') RETURNING id",
+          [userId, ids.get(slug), content]
+        );
+        if (reply) {
+          await client.query(
+            "INSERT INTO comments (user_id, prompt_id, parent_id, content, created_at) VALUES ($1, $2, $3, $4, NOW() - INTERVAL '1 day')",
+            [reply[0], ids.get(slug), rows[0].id, reply[1]]
+          );
+        }
+      }
+    }
+    await client.query("COMMIT");
+    console.log(`Seeded ${added} prompts (${seedPrompts.length - added} were already there).`);
+    if (password) console.log("Demo login: demo@agora.test");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
   } finally {
     client.release();
     await pool.end();
   }
 }
 
-seed().catch(console.error);
+seed().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

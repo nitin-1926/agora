@@ -1,14 +1,12 @@
 import { defineConfig } from "drizzle-kit";
 
 if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL, ensure the database is provisioned");
+  throw new Error("DATABASE_URL must be set");
 }
 
 export default defineConfig({
   out: "./migrations",
-  schema: ["./shared/schema.ts", "./shared/models/auth.ts", "./shared/models/chat.ts"],
+  schema: ["./shared/schema.ts", "./shared/models/auth.ts", "./shared/models/legacy.ts"],
   dialect: "postgresql",
-  dbCredentials: {
-    url: process.env.DATABASE_URL,
-  },
+  dbCredentials: { url: process.env.DATABASE_URL },
 });
